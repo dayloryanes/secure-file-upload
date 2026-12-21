@@ -2,6 +2,8 @@
 
 SecureFileUpload is a local proof of concept for accepting, inspecting, and releasing PDFs. ASP.NET Core Identity provides demo sign-in, SQLite records upload and inspection state, and SignalR keeps the React upload list current. Owners and Admins can download approved original PDF attachments.
 
+The [architecture guide](ARCHITECTURE.md) shows how the frontend, API, storage, and scanners work together, with diagrams of the system and upload lifecycle.
+
 ## Run with Docker Compose
 
 Use Docker with the Compose v2 plugin and Linux containers. Allow at least 5 GiB of memory for Docker, including up to 4 GiB for ClamAV. The build pulls public images and qpdf, and ClamAV updates signatures from its public database mirrors.
