@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SecureFileUpload.Api.Authentication;
 using SecureFileUpload.Api.Data;
+using SecureFileUpload.Api.Inspection;
 using SecureFileUpload.Api.Uploads;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,6 +11,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 builder.Services.AddSingleton<AppStorage>();
+builder.Services.AddSingleton<InspectionWakeup>();
+builder.Services.AddOptions<InspectionOptions>().BindConfiguration("Inspection")
+    .Validate(options => options.PollInterval > TimeSpan.Zero && options.PollInterval <= TimeSpan.FromMinutes(5)
+        && options.RetryDelay >= TimeSpan.Zero && options.RetryDelay <= TimeSpan.FromHours(1)
+        && options.AttemptTimeout > TimeSpan.Zero && options.AttemptTimeout <= TimeSpan.FromMinutes(10),
+        "Inspection timing values are outside the supported range.")
+    .ValidateOnStart();
+builder.Services.AddHostedService<InspectionWorker>();
 builder.Services.AddOptions<UploadOptions>().BindConfiguration("Uploads")
     .Validate(options => options.MaxBytes >= 5, "Uploads:MaxBytes must be at least five bytes.")
     .ValidateOnStart();

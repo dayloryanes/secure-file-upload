@@ -56,6 +56,14 @@ The original bytes are stored in the private `quarantine` subdirectory of the st
 
 Run a single application instance for each storage root. At startup the API removes incomplete staging files and private files without a corresponding database record.
 
+## Inspection worker
+
+The API processes one upload at a time. SQLite records pending work, attempts, and outcomes. The in-process Channel wakes the worker immediately after an upload commits, and polling finds due work even after a missed wakeup. Interrupted attempts count toward the three-attempt limit.
+
+The worker needs both a PDF inspector and a malware scanner. Until both are registered, uploads stay pending. A policy rejection is recorded before the worker deletes the quarantined file. If cleanup is interrupted, the next worker run retries it. Operational failures keep the bytes private and end in Inspection Failed when all three attempts are exhausted.
+
+`Inspection__PollInterval`, `Inspection__RetryDelay`, and `Inspection__AttemptTimeout` configure worker timing with .NET time spans such as `00:00:02`. Downloads are still pending the release slice.
+
 ## Verify
 
 From the repository root:
@@ -85,6 +93,6 @@ frontend/
 
 ## Planned architecture
 
-SQLite tracks pending uploads and private local storage holds the original bytes. A background worker will process pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
+SQLite tracks pending uploads and private local storage holds the original bytes. A background worker processes pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
 
 Inspection providers will be replaceable independently. The proof of concept will use one self-hosted provider per inspection role. Provider choices and setup will be documented here once confirmed. The full demo will run with Docker Compose, with a separate Windows development path for running the API and frontend directly.
