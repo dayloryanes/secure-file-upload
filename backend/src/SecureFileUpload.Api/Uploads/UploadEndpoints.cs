@@ -24,26 +24,19 @@ internal static class UploadEndpoints
     private static async Task<IResult> ListAsync(
         HttpContext context, UserManager<IdentityUser> users, AppDbContext db, CancellationToken cancellationToken)
     {
-        var owner = users.GetUserId(context.User);
-        var query = db.Uploads.AsNoTracking();
-        if (!context.User.IsInRole(DemoAccounts.AdminRole))
-        {
-            query = query.Where(record => record.OwnerId == owner);
-        }
-
-        var records = await query.OrderByDescending(record => record.CreatedUtc).ThenBy(record => record.Id)
+        var records = await VisibleUploads(context, users, db)
+            .OrderByDescending(record => record.CreatedUtc).ThenBy(record => record.Id)
             .ToListAsync(cancellationToken);
         context.Response.Headers.CacheControl = "no-store";
-        return TypedResults.Ok(records.Select(record => UploadView.From(record, owner)));
+        return TypedResults.Ok(records.Select(UploadView.From));
     }
 
     private static async Task<IResult> DownloadAsync(
         Guid id, HttpContext context, UserManager<IdentityUser> users, AppDbContext db,
         AppStorage storage, CancellationToken cancellationToken)
     {
-        var owner = users.GetUserId(context.User);
-        var upload = await db.Uploads.AsNoTracking().SingleOrDefaultAsync(
-            record => record.Id == id && record.OwnerId == owner && record.Status == UploadStatus.Approved,
+        var upload = await VisibleUploads(context, users, db).SingleOrDefaultAsync(
+            record => record.Id == id && record.Status == UploadStatus.Approved,
             cancellationToken);
         if (upload is null)
         {
@@ -67,6 +60,19 @@ internal static class UploadEndpoints
         {
             return TypedResults.NotFound();
         }
+    }
+
+    private static IQueryable<UploadRecord> VisibleUploads(
+        HttpContext context, UserManager<IdentityUser> users, AppDbContext db)
+    {
+        var records = db.Uploads.AsNoTracking();
+        if (context.User.IsInRole(DemoAccounts.AdminRole))
+        {
+            return records;
+        }
+
+        var owner = users.GetUserId(context.User);
+        return records.Where(record => record.OwnerId == owner);
     }
 
     private static async Task<IResult> AcceptAsync(
@@ -175,7 +181,7 @@ internal static class UploadEndpoints
             await db.SaveChangesAsync(CancellationToken.None);
             inspectionWakeup.Signal();
             await statusPublisher.NotifyAsync(record.OwnerId);
-            return TypedResults.Accepted((string?)null, UploadView.From(record, owner));
+            return TypedResults.Accepted((string?)null, UploadView.From(record));
         }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {

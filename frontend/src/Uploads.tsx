@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, PropsWithChildren } from 'react'
 import { sendWithCsrf } from './api'
 import { uploadsQueryKey, useUploadUpdates } from './useUploadUpdates'
 
@@ -22,17 +22,19 @@ const statusLabels: Record<UploadStatus, string> = {
   InspectionFailed: 'Inspection failed',
 }
 
-export function Uploads({ admin }: { admin: boolean }) {
+type UploadWorkspaceProps = PropsWithChildren<{ admin: boolean }>
+
+export function Uploads({ admin, children }: UploadWorkspaceProps) {
   const [queryClient] = useState(() => new QueryClient())
 
   return (
     <QueryClientProvider client={queryClient}>
-      <UploadWorkspace admin={admin} />
+      <UploadWorkspace admin={admin}>{children}</UploadWorkspace>
     </QueryClientProvider>
   )
 }
 
-function UploadWorkspace({ admin }: { admin: boolean }) {
+function UploadWorkspace({ admin, children }: UploadWorkspaceProps) {
   const queryClient = useQueryClient()
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
@@ -79,6 +81,7 @@ function UploadWorkspace({ admin }: { admin: boolean }) {
 
   return (
     <div className="upload-area">
+      {children}
       <section className="panel" aria-labelledby="upload-heading">
         <h2 id="upload-heading">Upload a PDF</h2>
         <form onSubmit={upload}>
@@ -89,7 +92,7 @@ function UploadWorkspace({ admin }: { admin: boolean }) {
         {message && <p role="status">{message}</p>}
         {uploadError && <p className="error" role="alert">{uploadError}</p>}
       </section>
-      <section className="panel" aria-labelledby="uploads-heading">
+      <section className="panel uploads-list" aria-labelledby="uploads-heading">
         <h2 id="uploads-heading">{admin ? 'All uploads' : 'Your uploads'}</h2>
         {query.isError && (
           <>
@@ -114,7 +117,9 @@ function UploadWorkspace({ admin }: { admin: boolean }) {
                 {uploads.map((record) => (
                   <tr key={record.id}>
                     <td>{record.name}</td>
-                    <td>{statusLabels[record.status]}</td>
+                    <td>
+                      <span className="upload-status" data-status={record.status}>{statusLabels[record.status]}</span>
+                    </td>
                     {admin && <td>{record.ownerId}</td>}
                     <td>
                       {record.canDownload && (

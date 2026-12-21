@@ -62,17 +62,13 @@ test('inspects PDFs live, protects originals, and restores records after refresh
     await expect(approvedRow(page)).toBeVisible({ timeout: 25_000 })
     await expect(approvedRow(admin)).toBeVisible({ timeout: 25_000 })
     await verifyDownload(page, approvedName, original)
-
-    const records: { id: string; name: string }[] = await (await page.request.get('/api/uploads')).json()
-    const approved = records.find((record) => record.name === approvedName)
-    expect(approved).toBeDefined()
-    expect((await admin.request.get(`/api/uploads/${approved!.id}/download`)).status()).toBe(404)
-    await expect(admin.getByRole('link', { name: `Download ${approvedName}` })).toHaveCount(0)
+    await verifyDownload(admin, approvedName, original)
 
     await upload(page, rejectedName, Buffer.from('%PDF-1.7\n'))
     await expect(rejectedRow(page)).toBeVisible({ timeout: 25_000 })
     await expect(rejectedRow(admin)).toBeVisible({ timeout: 25_000 })
-    await expect(page.getByRole('link', { name: `Download ${rejectedName}` })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Download ' + rejectedName })).toHaveCount(0)
+    await expect(admin.getByRole('link', { name: 'Download ' + rejectedName })).toHaveCount(0)
 
     if (process.env.SFU_E2E_COMPOSE === '1') {
       const reconnect = page.waitForEvent('websocket', {

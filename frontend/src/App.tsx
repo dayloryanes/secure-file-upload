@@ -77,44 +77,47 @@ function App() {
     setSessionAttempt((attempt) => attempt + 1)
   }
 
+  const accountPanel = (
+    <section className="panel" aria-labelledby={loading ? undefined : 'account-heading'}>
+      {loading ? (
+        <p role="status">Checking your session…</p>
+      ) : sessionError ? (
+        <>
+          <h1 id="account-heading">Session unavailable</h1>
+          <p role="alert">Unable to check your session.</p>
+          <button type="button" onClick={retrySession}>Try again</button>
+        </>
+      ) : account ? (
+        <>
+          <h1 id="account-heading">Your account</h1>
+          <dl>
+            <dt>Email</dt>
+            <dd>{account.email}</dd>
+            <dt>Role</dt>
+            <dd>{account.role}</dd>
+          </dl>
+          <button type="button" disabled={submitting} onClick={signOut}>Sign out</button>
+        </>
+      ) : (
+        <>
+          <h1 id="account-heading">Sign in</h1>
+          <form onSubmit={signIn}>
+            <label htmlFor="email">Email</label>
+            <input id="email" name="email" type="email" autoComplete="username" required />
+            <label htmlFor="password">Password</label>
+            <input id="password" name="password" type="password" autoComplete="current-password" required />
+            <button type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
+          </form>
+        </>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  )
+
   return (
     <main className="shell">
       <header className="brand">SecureFileUpload</header>
-      <section className={account ? 'panel account-panel' : 'panel'} aria-labelledby={loading ? undefined : 'account-heading'}>
-        {loading ? (
-          <p role="status">Checking your session…</p>
-        ) : sessionError ? (
-          <>
-            <h1 id="account-heading">Session unavailable</h1>
-            <p role="alert">Unable to check your session.</p>
-            <button type="button" onClick={retrySession}>Try again</button>
-          </>
-        ) : account ? (
-          <>
-            <h1 id="account-heading">Your account</h1>
-            <dl>
-              <dt>Email</dt>
-              <dd>{account.email}</dd>
-              <dt>Role</dt>
-              <dd>{account.role}</dd>
-            </dl>
-            <button type="button" disabled={submitting} onClick={signOut}>Sign out</button>
-          </>
-        ) : (
-          <>
-            <h1 id="account-heading">Sign in</h1>
-            <form onSubmit={signIn}>
-              <label htmlFor="email">Email</label>
-              <input id="email" name="email" type="email" autoComplete="username" required />
-              <label htmlFor="password">Password</label>
-              <input id="password" name="password" type="password" autoComplete="current-password" required />
-              <button type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
-            </form>
-          </>
-        )}
-        {error && <p className="error" role="alert">{error}</p>}
-      </section>
-      {account && <Uploads admin={account.role === 'Admin'} />}
+      {account ? <Uploads admin={account.role === 'Admin'}>{accountPanel}</Uploads> : accountPanel}
     </main>
   )
 }
