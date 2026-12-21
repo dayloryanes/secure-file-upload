@@ -2,6 +2,9 @@
 
 Sign in, upload a PDF, and watch its inspection status update in the browser. When both checks pass, the owner and Admins can download the original PDF. This repository is a local proof of concept.
 
+- [Architecture](ARCHITECTURE.md) shows how the browser, API, storage, and scanners fit together.
+- [Technical walkthrough](TECHNICAL-WALKTHROUGH.md) follows a PDF from upload through live status and approved download, and explains the packages behind each step.
+
 ## Choose how to run it
 
 | Setup | What you need on the host | Where the PDF tools run | Open |
@@ -9,8 +12,6 @@ Sign in, upload a PDF, and watch its inspection status update in the browser. Wh
 | [Full Docker Compose](#run-with-docker-compose) | Docker with Compose v2 and Linux containers. On Windows, the .NET 10 SDK for the certificate. On Linux or macOS, OpenSSL. | Docker downloads qpdf during the build and pulls the ClamAV image. | `https://localhost:8443` |
 | [Windows development with a Docker scanner](#develop-on-windows-with-a-docker-scanner) | .NET 10 SDK, Node.js 24, Windows qpdf, and Docker with Compose v2. | qpdf runs on Windows. Docker pulls and runs ClamAV. | `https://localhost:5173` |
 | [Windows development without Docker](#develop-on-windows-without-docker) | .NET 10 SDK, Node.js 24, Windows qpdf, and Windows ClamAV. | Both tools run on Windows. Use the portable ZIPs linked below. | `https://localhost:5173` |
-
-Use [the architecture guide](ARCHITECTURE.md) to see how the components fit together and [the technical walkthrough](TECHNICAL-WALKTHROUGH.md) to explain the demo and its packages in a meeting.
 
 ## Set up HTTPS on Windows
 
