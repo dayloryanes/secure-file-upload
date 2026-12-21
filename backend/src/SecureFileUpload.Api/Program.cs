@@ -87,6 +87,7 @@ builder.Services.AddAntiforgery(options =>
 });
 
 var app = builder.Build();
+var demoAccountsEnabled = app.Configuration.GetValue<bool>("DemoAccounts:Enabled");
 
 var storage = app.Services.GetRequiredService<AppStorage>();
 storage.Acquire();
@@ -97,7 +98,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.MigrateAsync();
     var recordedIds = await db.Uploads.Select(record => record.Id).ToListAsync();
     storage.Reconcile(recordedIds.ToHashSet());
-    if (app.Configuration.GetValue<bool>("DemoAccounts:Enabled"))
+    if (demoAccountsEnabled)
     {
         await DemoAccounts.SeedAsync(scope.ServiceProvider);
     }
@@ -119,7 +120,7 @@ app.MapGet("/healthz", () => TypedResults.NoContent());
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapSessionEndpoints();
+app.MapSessionEndpoints(demoAccountsEnabled);
 app.MapUploadEndpoints();
 UploadStatusHub.Map(app);
 app.Run();
