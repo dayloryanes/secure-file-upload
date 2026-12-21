@@ -61,21 +61,40 @@ The overlay exposes ClamAV only on `127.0.0.1:3310`. The API and Vite still run 
 
 ## Develop on Windows without Docker
 
-Install the .NET 10 SDK and Node.js 24, and complete the [HTTPS setup](#set-up-https-on-windows). On x64 Windows, download `qpdf-12.4.4-msvc64.zip` and `clamav-1.5.5.win.x64.zip`, then move both ZIPs into the project folder next to `README.md`. [qpdf releases](https://github.com/qpdf/qpdf/releases/tag/v12.4.4) · [ClamAV downloads](https://www.clamav.net/downloads)
+Install the .NET 10 SDK and Node.js 24, and complete the [HTTPS setup](#set-up-https-on-windows). On x64 Windows, open PowerShell in the project folder that contains `README.md`. Run this block once to download qpdf and ClamAV from their official releases and unpack them into `.scratch`. [qpdf release](https://github.com/qpdf/qpdf/releases/tag/v12.4.4) · [ClamAV release](https://github.com/Cisco-Talos/clamav/releases/tag/clamav-1.5.5)
 
-Open PowerShell in that folder and run the following commands. The extraction skips each ZIP's outer folder and keeps the executables with their supporting files under `.scratch`.
+If you already downloaded the ZIPs, put them in `.scratch/downloads` before running the block to reuse them.
 
 ```powershell
-New-Item -ItemType Directory -Force -Path '.scratch/qpdf', '.scratch/clamav' | Out-Null
-tar.exe -xf .\qpdf-12.4.4-msvc64.zip -C .scratch/qpdf --strip-components 1
-tar.exe -xf .\clamav-1.5.5.win.x64.zip -C .scratch/clamav --strip-components 1
+New-Item -ItemType Directory -Force -Path '.scratch/downloads', '.scratch/qpdf', '.scratch/clamav' | Out-Null
+
+$qpdfZip = '.scratch/downloads/qpdf-12.4.4-msvc64.zip'
+$clamavZip = '.scratch/downloads/clamav-1.5.5.win.x64.zip'
+
+if (!(Test-Path -LiteralPath $qpdfZip)) {
+    Invoke-WebRequest -UseBasicParsing -ErrorAction Stop `
+        -Uri 'https://github.com/qpdf/qpdf/releases/download/v12.4.4/qpdf-12.4.4-msvc64.zip' `
+        -OutFile "$qpdfZip.partial"
+    Move-Item -LiteralPath "$qpdfZip.partial" -Destination $qpdfZip -ErrorAction Stop
+}
+if (!(Test-Path -LiteralPath $clamavZip)) {
+    Invoke-WebRequest -UseBasicParsing -ErrorAction Stop `
+        -Uri 'https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.zip' `
+        -OutFile "$clamavZip.partial"
+    Move-Item -LiteralPath "$clamavZip.partial" -Destination $clamavZip -ErrorAction Stop
+}
+
+tar.exe -xf $qpdfZip -C .scratch/qpdf --strip-components 1
+if ($LASTEXITCODE -ne 0) { throw 'Could not extract the qpdf ZIP.' }
+tar.exe -xf $clamavZip -C .scratch/clamav --strip-components 1
+if ($LASTEXITCODE -ne 0) { throw 'Could not extract the ClamAV ZIP.' }
 
 Test-Path .scratch/qpdf/bin/qpdf.exe
 Test-Path .scratch/clamav/freshclam.exe
 Test-Path .scratch/clamav/clamd.exe
 ```
 
-Once all three checks return `True`, you can move the ZIPs out of the project folder. Continue in the same terminal to create the scanner configs and download signatures. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+Once all three checks return `True`, continue in the same terminal to create the scanner configs and download signatures. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
 
 ```powershell
 Set-Location .scratch/clamav
