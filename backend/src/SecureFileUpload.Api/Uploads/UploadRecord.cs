@@ -25,7 +25,7 @@ internal enum UploadStatus
 
 internal sealed record UploadView(Guid Id, string OwnerId, string Name, long Size, DateTime CreatedUtc, string Status, bool CanDownload)
 {
-    public static UploadView From(UploadRecord record, string? caller) => new(
+    public static UploadView From(UploadRecord record) => new(
         record.Id, record.OwnerId, record.OriginalName, record.Size, record.CreatedUtc, record.Status.ToString(),
-        record.OwnerId == caller && record.Status == UploadStatus.Approved);
+        record.Status == UploadStatus.Approved);
 }

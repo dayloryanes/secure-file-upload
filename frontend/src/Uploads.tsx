@@ -125,9 +125,6 @@ function UploadWorkspace({ admin, children }: UploadWorkspaceProps) {
                       {record.canDownload && (
                         <a href={`/api/uploads/${record.id}/download`} aria-label={`Download ${record.name}`}>Download</a>
                       )}
-                      {admin && record.status === 'Approved' && !record.canDownload && (
-                        <span className="download-note">Owner only</span>
-                      )}
                     </td>
                   </tr>
                 ))}

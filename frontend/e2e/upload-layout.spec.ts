@@ -26,7 +26,7 @@ test('keeps upload rows on one line in the dark desktop and mobile layouts', asy
         ownerId: '8ff0170b-79f5-4f07-ac82-1e7bac9e34b0',
         name: 'another-account.pdf',
         status: 'Approved',
-        canDownload: false,
+        canDownload: true,
       },
     ],
   }))
@@ -43,9 +43,9 @@ test('keeps upload rows on one line in the dark desktop and mobile layouts', asy
     await expect(panel.getByRole('heading')).toHaveCSS('font-size', '24px')
   }
   await expect(list.getByRole('link', { name: 'Download fixture-2.pdf' })).toBeVisible()
-  const restricted = list.getByRole('row').filter({ hasText: 'another-account.pdf' })
-  await expect(restricted.getByText('Owner only')).toBeVisible()
-  await expect(restricted.getByRole('link')).toHaveCount(0)
+  const otherOwnersUpload = list.getByRole('row').filter({ hasText: 'another-account.pdf' })
+  await expect(otherOwnersUpload.getByText('8ff0170b-79f5-4f07-ac82-1e7bac9e34b0')).toBeVisible()
+  await expect(otherOwnersUpload.getByRole('link', { name: 'Download another-account.pdf' })).toBeVisible()
 
   const accountBox = (await account.boundingBox())!
   const formBox = (await form.boundingBox())!

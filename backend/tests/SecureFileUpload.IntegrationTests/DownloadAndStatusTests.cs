@@ -12,15 +12,17 @@ namespace SecureFileUpload.IntegrationTests;
 public sealed class DownloadAndStatusTests
 {
     [Fact]
-    public async Task Only_the_owner_can_download_an_approved_original()
+    public async Task Only_the_owner_and_admin_can_download_an_approved_original()
     {
         using var data = new TestData();
         await using var app = new TestApp(data.Path);
         using var owner = app.CreateHttpsClient();
         using var admin = app.CreateHttpsClient();
         using var anonymous = app.CreateHttpsClient();
+        using var other = app.CreateHttpsClient();
         await UploadTests.SignInAsync(owner, admin: false);
         await UploadTests.SignInAsync(admin, admin: true);
+        await SignInAsAnotherUserAsync(app, other);
 
         var bytes = "%PDF-1.7\nThe original PDF bytes\r\n%%EOF\n"u8.ToArray();
         using var accepted = await UploadTests.UploadAsync(owner, bytes, "report.pdf");
@@ -29,11 +31,14 @@ public sealed class DownloadAndStatusTests
         var path = $"/api/uploads/{id}/download";
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(path)).StatusCode);
-        await SetStatusAsync(app, id, UploadStatus.Rejected);
-        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(path)).StatusCode);
-        await SetStatusAsync(app, id, UploadStatus.InspectionFailed);
-        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(path)).StatusCode);
+        foreach (var status in new[] { UploadStatus.Pending, UploadStatus.Inspecting, UploadStatus.Rejected, UploadStatus.InspectionFailed })
+        {
+            await SetStatusAsync(app, id, status);
+            Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(path)).StatusCode);
+            Assert.False(Assert.Single((await admin.GetFromJsonAsync<Record[]>("/api/uploads"))!).CanDownload);
+        }
+
         await SetStatusAsync(app, id, UploadStatus.Approved);
 
         using var download = await owner.GetAsync(path);
@@ -43,9 +48,13 @@ public sealed class DownloadAndStatusTests
         Assert.Equal("report.pdf", download.Content.Headers.ContentDisposition?.FileNameStar);
         Assert.True(download.Headers.CacheControl?.NoStore);
         Assert.Equal(bytes, await download.Content.ReadAsByteArrayAsync());
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(path)).StatusCode);
+        using var adminDownload = await admin.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, adminDownload.StatusCode);
+        Assert.Equal(bytes, await adminDownload.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(path)).StatusCode);
+        Assert.Empty((await other.GetFromJsonAsync<Record[]>("/api/uploads"))!);
         Assert.True(Assert.Single((await owner.GetFromJsonAsync<Record[]>("/api/uploads"))!).CanDownload);
-        Assert.False(Assert.Single((await admin.GetFromJsonAsync<Record[]>("/api/uploads"))!).CanDownload);
+        Assert.True(Assert.Single((await admin.GetFromJsonAsync<Record[]>("/api/uploads"))!).CanDownload);
     }
 
     [Fact]
@@ -60,14 +69,7 @@ public sealed class DownloadAndStatusTests
         var ownerCookie = await UploadTests.SignInAsync(owner, admin: false);
         var adminCookie = await UploadTests.SignInAsync(admin, admin: true);
 
-        await using (var scope = app.Services.CreateAsyncScope())
-        {
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-            var another = new IdentityUser { UserName = "another@example.test", Email = "another@example.test" };
-            Assert.True((await users.CreateAsync(another, "AnotherUser!2026")).Succeeded);
-            Assert.True((await users.AddToRoleAsync(another, "User")).Succeeded);
-        }
-        var otherCookie = await UploadTests.SignInAsync(other, "another@example.test", "AnotherUser!2026");
+        var otherCookie = await SignInAsAnotherUserAsync(app, other);
 
         var negotiate = UploadStatusHub.Path + "/negotiate?negotiateVersion=1";
         using var crossOrigin = new HttpRequestMessage(HttpMethod.Post, negotiate);
@@ -99,6 +101,16 @@ public sealed class DownloadAndStatusTests
         await otherHub.StartAsync(timeout.Token);
         var authoritative = Assert.Single((await other.GetFromJsonAsync<Record[]>("/api/uploads"))!);
         Assert.Equal("while-offline.pdf", authoritative.Name);
+    }
+
+    private static async Task<string> SignInAsAnotherUserAsync(TestApp app, HttpClient client)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var another = new IdentityUser { UserName = "another@example.test", Email = "another@example.test" };
+        Assert.True((await users.CreateAsync(another, "AnotherUser!2026")).Succeeded);
+        Assert.True((await users.AddToRoleAsync(another, "User")).Succeeded);
+        return await UploadTests.SignInAsync(client, "another@example.test", "AnotherUser!2026");
     }
 
     private static HubConnection Connect(TestApp app, string cookie) => new HubConnectionBuilder()

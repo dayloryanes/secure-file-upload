@@ -1,6 +1,6 @@
 # SecureFileUpload
 
-SecureFileUpload is a local proof of concept for accepting, inspecting, and releasing PDFs. ASP.NET Core Identity provides demo sign-in, SQLite records upload and inspection state, and SignalR keeps the React upload list current. Approved files are downloaded as original PDF attachments by their owners.
+SecureFileUpload is a local proof of concept for accepting, inspecting, and releasing PDFs. ASP.NET Core Identity provides demo sign-in, SQLite records upload and inspection state, and SignalR keeps the React upload list current. Owners and Admins can download approved original PDF attachments.
 
 ## Run with Docker Compose
 
@@ -80,7 +80,7 @@ To substitute a provider, replace its `IPdfInspector` or `IMalwareScanner` regis
 
 The upload list shows Pending, Inspecting, Approved, Rejected, and Inspection failed. SignalR notifies the owner and Admin viewers of changes. TanStack Query reloads the REST list after notifications and reconnects. A page refresh reads the current SQLite state.
 
-Users can view their own records. Admins can view all records. Every download requires both ownership and an approved verdict, including for Admins.
+Users can view their own records and download their own approved PDFs. Admins can view the Owner ID on every record and download approved PDFs from any owner. Every download requires an approved verdict.
 
 ## Verify
 
