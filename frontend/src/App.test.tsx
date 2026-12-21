@@ -4,6 +4,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 
+vi.mock('./useUploadUpdates', () => ({
+  uploadsQueryKey: ['uploads'],
+  useUploadUpdates: () => undefined,
+}))
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

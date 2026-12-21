@@ -8,7 +8,7 @@ namespace SecureFileUpload.Api.Inspection;
 internal sealed class InspectionWorker(
     IServiceScopeFactory scopes, InspectionWakeup wakeup, AppStorage storage, IOptions<InspectionOptions> options,
     IEnumerable<IPdfInspector> pdfInspectors, IEnumerable<IMalwareScanner> malwareScanners,
-    ILogger<InspectionWorker> logger) : BackgroundService
+    UploadStatusPublisher statusPublisher, ILogger<InspectionWorker> logger) : BackgroundService
 {
     private const int MaxAttempts = 3;
     private readonly InspectionOptions settings = options.Value;
@@ -110,6 +110,7 @@ internal sealed class InspectionWorker(
         }
 
         await db.SaveChangesAsync(stoppingToken);
+        await statusPublisher.NotifyAsync(record.OwnerId);
         if (record.CleanupPending && TryDeleteRejected(record.Id))
         {
             record.CleanupPending = false;

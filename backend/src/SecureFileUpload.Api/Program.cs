@@ -65,6 +65,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<UploadStatusPublisher>();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-Token";
@@ -102,6 +104,7 @@ app.UseAuthorization();
 
 app.MapSessionEndpoints();
 app.MapUploadEndpoints();
+UploadStatusHub.Map(app);
 app.Run();
 
 public partial class Program;

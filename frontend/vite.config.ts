@@ -16,6 +16,7 @@ export default defineConfig(({ command, mode }) => {
       proxy: {
         '/api': {
           target: 'https://localhost:7283',
+          ws: true,
           agent: new Agent({ ca: cert }),
         },
       },

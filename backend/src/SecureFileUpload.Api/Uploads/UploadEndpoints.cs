@@ -17,28 +17,62 @@ internal static class UploadEndpoints
     {
         var group = app.MapGroup("/api/uploads").RequireAuthorization();
         group.MapGet("", ListAsync);
+        group.MapGet("/{id:guid}/download", DownloadAsync);
         group.MapPost("", AcceptAsync).AddEndpointFilter<RequireCsrfToken>();
     }
 
     private static async Task<IResult> ListAsync(
         HttpContext context, UserManager<IdentityUser> users, AppDbContext db, CancellationToken cancellationToken)
     {
+        var owner = users.GetUserId(context.User);
         var query = db.Uploads.AsNoTracking();
         if (!context.User.IsInRole(DemoAccounts.AdminRole))
         {
-            var owner = users.GetUserId(context.User);
             query = query.Where(record => record.OwnerId == owner);
         }
 
         var records = await query.OrderByDescending(record => record.CreatedUtc).ThenBy(record => record.Id)
             .ToListAsync(cancellationToken);
         context.Response.Headers.CacheControl = "no-store";
-        return TypedResults.Ok(records.Select(UploadView.From));
+        return TypedResults.Ok(records.Select(record => UploadView.From(record, owner)));
+    }
+
+    private static async Task<IResult> DownloadAsync(
+        Guid id, HttpContext context, UserManager<IdentityUser> users, AppDbContext db,
+        AppStorage storage, CancellationToken cancellationToken)
+    {
+        var owner = users.GetUserId(context.User);
+        var upload = await db.Uploads.AsNoTracking().SingleOrDefaultAsync(
+            record => record.Id == id && record.OwnerId == owner && record.Status == UploadStatus.Approved,
+            cancellationToken);
+        if (upload is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            var file = File.OpenRead(storage.OriginalPath(id));
+            if (file.Length != upload.Size)
+            {
+                await file.DisposeAsync();
+                return TypedResults.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(file, "application/pdf", fileDownloadName: upload.OriginalName);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return TypedResults.NotFound();
+        }
     }
 
     private static async Task<IResult> AcceptAsync(
         HttpContext context, UserManager<IdentityUser> users, AppDbContext db, AppStorage storage,
-        IOptions<UploadOptions> options, InspectionWakeup inspectionWakeup, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+        IOptions<UploadOptions> options, InspectionWakeup inspectionWakeup,
+        UploadStatusPublisher statusPublisher, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         var owner = users.GetUserId(context.User);
         if (owner is null)
@@ -140,7 +174,8 @@ internal static class UploadEndpoints
             // If the database write has an uncertain outcome, leave the private file for startup reconciliation.
             await db.SaveChangesAsync(CancellationToken.None);
             inspectionWakeup.Signal();
-            return TypedResults.Accepted((string?)null, UploadView.From(record));
+            await statusPublisher.NotifyAsync(record.OwnerId);
+            return TypedResults.Accepted((string?)null, UploadView.From(record, owner));
         }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
