@@ -1,5 +1,8 @@
 # SecureFileUpload frontend
 
-The React frontend uses Vite during development. Follow the [repository README](../README.md#run-locally) to start the API, configure local HTTPS, and sign in with a demo account.
+Follow the [repository README](../README.md) to start the full Compose stack, run Vite against the local API, and configure the providers for browser tests.
 
-Run `npm.cmd test` for the React flow tests, `npm.cmd run lint` for ESLint, and `npm.cmd run build` for a production build.
+- `npm test` runs the React flow tests.
+- `npm run lint` runs ESLint.
+- `npm run build` builds the React app.
+- `npm run test:e2e` runs the Playwright specs in `e2e/`.

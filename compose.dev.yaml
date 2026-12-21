@@ -1,0 +1,4 @@
+services:
+  scanner:
+    ports:
+      - "127.0.0.1:3310:3310"

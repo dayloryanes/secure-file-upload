@@ -1,6 +1,6 @@
 namespace SecureFileUpload.Api.Data;
 
-internal sealed class AppStorage(IConfiguration configuration, IHostEnvironment environment) : IDisposable
+internal sealed class AppStorage(IConfiguration configuration, IWebHostEnvironment environment) : IDisposable
 {
     private FileStream? lease;
 
@@ -11,6 +11,14 @@ internal sealed class AppStorage(IConfiguration configuration, IHostEnvironment 
 
     public void Acquire()
     {
+        var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
+        var relativeToWebRoot = Path.GetRelativePath(webRoot, Root);
+        if (!Path.IsPathRooted(relativeToWebRoot) && relativeToWebRoot != ".." &&
+            !relativeToWebRoot.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Private storage must be outside the public web root.");
+        }
+
         Directory.CreateDirectory(Quarantine);
         lease = File.Open(Path.Combine(Root, ".instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }

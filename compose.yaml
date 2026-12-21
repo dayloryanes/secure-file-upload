@@ -1,0 +1,68 @@
+services:
+  certificates:
+    image: busybox:1.37
+    network_mode: none
+    volumes:
+      - type: bind
+        source: ./.certs
+        target: /input
+        read_only: true
+        bind:
+          create_host_path: false
+      - app-certs:/certs
+    command:
+      - sh
+      - -ec
+      - |
+        cp /input/localhost.pem /certs/localhost.pem
+        cp /input/localhost.key /certs/localhost.key
+        chown 1654:1654 /certs/localhost.pem /certs/localhost.key
+        chmod 0444 /certs/localhost.pem
+        chmod 0400 /certs/localhost.key
+
+  app:
+    build: .
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+      scanner:
+        condition: service_healthy
+    environment:
+      DemoAccounts__Enabled: "${SFU_DEMO_ACCOUNTS:-false}"
+      Storage__Root: /data/app
+      Inspection__Enabled: "true"
+      Inspection__Qpdf__Executable: /opt/qpdf/bin/qpdf
+      Inspection__ClamAv__Host: scanner
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
+      ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost.key
+    ports:
+      - "127.0.0.1:${SFU_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - app-data:/data
+      - app-certs:/certs:ro
+    mem_limit: 1g
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--cacert", "/certs/localhost.pem", "https://localhost:8443/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  scanner:
+    image: clamav/clamav:1.5.5-debian
+    volumes:
+      - ./deploy/clamd.conf:/etc/clamav/clamd.conf:ro
+      - scanner-data:/var/lib/clamav
+    mem_limit: 4g
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping=1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 18
+
+volumes:
+  app-certs:
+  app-data:
+  scanner-data:
