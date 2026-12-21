@@ -1,0 +1,67 @@
+name: Verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Compose and Playwright
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    env:
+      SFU_DEMO_ACCOUNTS: "true"
+      DOTNET_NOLOGO: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run lint
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Start a fresh HTTPS stack
+        run: |
+          mkdir -p .certs
+          openssl req -x509 -newkey rsa:2048 -sha256 -days 2 -noenc -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost -keyout .certs/localhost.key -out .certs/localhost.pem
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 300
+          curl --fail --silent --show-error --cacert .certs/localhost.pem https://localhost:8443/healthz
+      - name: Verify browser flows and persistence across container recreation
+        working-directory: frontend
+        env:
+          SFU_E2E_BASE_URL: https://localhost:8443
+          SFU_E2E_COMPOSE: "1"
+        run: npm run test:e2e
+      - name: Verify backend with qpdf, live ClamAV and the official EICAR artifact
+        run: |
+          docker compose cp app:/opt/qpdf "$RUNNER_TEMP/qpdf"
+          docker compose -f compose.yaml -f compose.dev.yaml up -d --wait --wait-timeout 240 scanner
+          curl --fail --silent --show-error --location --retry 3 \
+            https://secure.eicar.org/eicar.com.txt -o "$RUNNER_TEMP/eicar-test.txt"
+          SFU_TEST_QPDF="$RUNNER_TEMP/qpdf/bin/qpdf" \
+            SFU_TEST_CLAMAV_HOST=127.0.0.1 SFU_TEST_EICAR_PATH="$RUNNER_TEMP/eicar-test.txt" \
+            dotnet test backend/SecureFileUpload.slnx
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=120
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

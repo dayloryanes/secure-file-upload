@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +14,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 builder.Services.AddSingleton<AppStorage>();
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("SecureFileUpload");
+builder.Services.AddOptions<KeyManagementOptions>().Configure<AppStorage, ILoggerFactory>((options, storage, loggerFactory) =>
+    options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(Path.Combine(storage.Root, "keys")), loggerFactory));
+if (OperatingSystem.IsWindows())
+{
+    dataProtection.ProtectKeysWithDpapi();
+}
 builder.Services.AddSingleton<InspectionWakeup>();
 builder.Services.AddOptions<InspectionOptions>().BindConfiguration("Inspection")
     .Validate(options => options.PollInterval > TimeSpan.Zero && options.PollInterval <= TimeSpan.FromMinutes(5)
@@ -99,6 +109,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+if (Directory.Exists(app.Environment.WebRootPath))
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+
+app.MapGet("/healthz", () => TypedResults.NoContent());
 app.UseAuthentication();
 app.UseAuthorization();
 
