@@ -70,3 +70,43 @@
   margin: 1rem 0 0;
   color: #98262b;
 }
+
+.account-panel, .upload-area .panel {
+  max-width: none;
+  margin: 0 0 1.25rem;
+  padding: 1.5rem;
+}
+
+.upload-area {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.upload-area h2 {
+  margin: 0 0 1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.upload-area table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.upload-area th, .upload-area td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #cedfdd;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 45rem) {
+  .upload-area {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

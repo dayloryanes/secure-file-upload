@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { readSession, sendWithCsrf } from './api'
 import type { Account } from './api'
+import { Uploads } from './Uploads'
 import './App.css'
 
 function App() {
@@ -79,7 +80,7 @@ function App() {
   return (
     <main className="shell">
       <header className="brand">SecureFileUpload</header>
-      <section className="panel" aria-labelledby="account-heading">
+      <section className={account ? 'panel account-panel' : 'panel'} aria-labelledby={loading ? undefined : 'account-heading'}>
         {loading ? (
           <p role="status">Checking your session…</p>
         ) : sessionError ? (
@@ -113,6 +114,7 @@ function App() {
         )}
         {error && <p className="error" role="alert">{error}</p>}
       </section>
+      {account && <Uploads admin={account.role === 'Admin'} />}
     </main>
   )
 }

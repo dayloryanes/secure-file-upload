@@ -1,0 +1,22 @@
+namespace SecureFileUpload.Api.Uploads;
+
+internal sealed class UploadRecord
+{
+    public Guid Id { get; init; }
+    public required string OwnerId { get; init; }
+    public required string OriginalName { get; init; }
+    public long Size { get; init; }
+    public DateTime CreatedUtc { get; init; }
+    public UploadStatus Status { get; set; }
+}
+
+internal enum UploadStatus
+{
+    Pending
+}
+
+internal sealed record UploadView(Guid Id, string OwnerId, string Name, long Size, DateTime CreatedUtc, string Status)
+{
+    public static UploadView From(UploadRecord record) => new(
+        record.Id, record.OwnerId, record.OriginalName, record.Size, record.CreatedUtc, record.Status.ToString());
+}
