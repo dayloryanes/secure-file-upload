@@ -61,16 +61,21 @@ The overlay exposes ClamAV only on `127.0.0.1:3310`. The API and Vite still run 
 
 ## Develop on Windows without Docker
 
-Install the .NET 10 SDK and Node.js 24, and complete the [HTTPS setup](#set-up-https-on-windows). On x64 Windows, download the portable ZIPs and extract their contents so the executables are at the paths shown. Keep the files that ship with each executable in its extracted directory.
+Install the .NET 10 SDK and Node.js 24, and complete the [HTTPS setup](#set-up-https-on-windows). On x64 Windows, download `qpdf-12.4.4-msvc64.zip` and `clamav-1.5.5.win.x64.zip`, then move both ZIPs into the project folder next to `README.md`. [qpdf releases](https://github.com/qpdf/qpdf/releases/tag/v12.4.4) · [ClamAV downloads](https://www.clamav.net/downloads)
 
-| ZIP | Example executable path under the repo root |
-| --- | --- |
-| `qpdf-12.4.4-msvc64.zip` | `.scratch/qpdf/bin/qpdf.exe` |
-| `clamav-1.5.5.win.x64.zip` | `.scratch/clamav/clamd.exe` and `.scratch/clamav/freshclam.exe` |
+Open PowerShell in that folder and run the following commands. The extraction skips each ZIP's outer folder and keeps the executables with their supporting files under `.scratch`.
 
-The ignored `.scratch` folder and its tools are local to each checkout. [qpdf releases](https://github.com/qpdf/qpdf/releases/tag/v12.4.4) · [ClamAV downloads](https://www.clamav.net/downloads)
+```powershell
+New-Item -ItemType Directory -Force -Path '.scratch/qpdf', '.scratch/clamav' | Out-Null
+tar.exe -xf .\qpdf-12.4.4-msvc64.zip -C .scratch/qpdf --strip-components 1
+tar.exe -xf .\clamav-1.5.5.win.x64.zip -C .scratch/clamav --strip-components 1
 
-In a scanner terminal at the repo root, create the Windows scanner configs and download signatures once. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+Test-Path .scratch/qpdf/bin/qpdf.exe
+Test-Path .scratch/clamav/freshclam.exe
+Test-Path .scratch/clamav/clamd.exe
+```
+
+Once all three checks return `True`, you can move the ZIPs out of the project folder. Continue in the same terminal to create the scanner configs and download signatures. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
 
 ```powershell
 Set-Location .scratch/clamav
