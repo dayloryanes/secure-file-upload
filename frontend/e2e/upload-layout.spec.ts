@@ -41,6 +41,7 @@ test('keeps upload rows on one line in the dark desktop and mobile layouts', asy
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
   for (const panel of [account, form, list]) {
     await expect(panel.getByRole('heading')).toHaveCSS('font-size', '24px')
+    await expect(panel).toHaveCSS('border-radius', '6px')
   }
   await expect(list.getByRole('link', { name: 'Download fixture-2.pdf' })).toBeVisible()
   const otherOwnersUpload = list.getByRole('row').filter({ hasText: 'another-account.pdf' })

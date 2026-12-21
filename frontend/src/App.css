@@ -15,7 +15,7 @@
   padding: clamp(1.35rem, 6vw, 2.5rem);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: 6px;
 }
 
 .panel h1, .panel h2 {
@@ -42,19 +42,23 @@
   margin-bottom: 0.5rem;
   color: var(--text);
   background: var(--input);
-  border: 1px solid #5a6b73;
-  border-radius: 0.5rem;
+  border: 1px solid #636875;
+  border-radius: 4px;
 }
 
 .panel button {
   min-height: 2.75rem;
   padding: 0.55rem 1.15rem;
   border: 0;
-  border-radius: 0.5rem;
-  color: var(--accent-ink);
-  background: var(--accent);
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--button);
   font-weight: 650;
   cursor: pointer;
+}
+
+.panel button:hover:enabled {
+  background: var(--button-hover);
 }
 
 .panel button:disabled {
@@ -106,14 +110,14 @@
   border-bottom: 1px solid var(--border);
 }
 
-.uploads-list th, .download-note {
+.uploads-list th {
   color: var(--muted);
 }
 
 .upload-status {
   display: inline-block;
   padding: 0.2rem 0.6rem;
-  border-radius: 1rem;
+  border-radius: 6px;
   font-weight: 650;
 }
 
