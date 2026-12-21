@@ -10,8 +10,8 @@ Sign in, upload a PDF, and watch its inspection status update in the browser. Wh
 | Setup | What you need on the host | Where the PDF tools run | Open |
 | --- | --- | --- | --- |
 | [Full Docker Compose](#run-with-docker-compose) | Docker with Compose v2 and Linux containers. On Windows, the .NET 10 SDK for the certificate. On Linux or macOS, OpenSSL. | Docker downloads qpdf during the build and pulls the ClamAV image. | `https://localhost:8443` |
-| [Windows development with a Docker scanner](#develop-on-windows-with-a-docker-scanner) | .NET 10 SDK, Node.js 24, Windows qpdf, and Docker with Compose v2. | qpdf runs on Windows. Docker pulls and runs ClamAV. | `https://localhost:5173` |
-| [Windows development without Docker](#develop-on-windows-without-docker) | .NET 10 SDK, Node.js 24, Windows qpdf, and Windows ClamAV. | Both tools run on Windows. Use the portable ZIPs linked below. | `https://localhost:5173` |
+| [Windows development with a Docker scanner](#develop-on-windows-with-a-docker-scanner) | .NET 10 SDK, Node.js 24, and Docker with Compose v2 and Linux containers. | PowerShell sets up qpdf on Windows. Docker pulls and runs ClamAV. | `https://localhost:5173` |
+| [Windows development without Docker](#develop-on-windows-without-docker) | .NET 10 SDK and Node.js 24 on x64 Windows. | PowerShell sets up qpdf and ClamAV on Windows. | `https://localhost:5173` |
 
 ## Set up HTTPS on Windows
 
@@ -43,40 +43,31 @@ openssl req -x509 -newkey rsa:2048 -sha256 -days 365 -noenc -subj /CN=localhost 
 SFU_DEMO_ACCOUNTS=true docker compose up --build -d --wait --wait-timeout 300
 ```
 
-Open **https://localhost:8443** when the app and scanner are healthy. On the first start, ClamAV downloads its signatures. If you generated the certificate with OpenSSL, trust the public certificate in your local browser’s trust store. You can check the endpoint directly with `curl --cacert .certs/localhost.pem https://localhost:8443/healthz`. Set `SFU_HTTPS_PORT` before starting Compose if you need a different host port.
+Open **https://localhost:8443** when the app and scanner are healthy. On the first start, ClamAV downloads its signatures. If you generated the certificate with OpenSSL, trust the public certificate in your local browser’s trust store. To check the endpoint from PowerShell, run `curl.exe --fail --cacert .certs/localhost.pem https://localhost:8443/healthz`. Use `curl` in place of `curl.exe` on Linux or macOS. Set `SFU_HTTPS_PORT` before starting Compose if you need a different host port.
 
 On subsequent runs, reuse the certificate files and rerun the start command. Use `docker compose down` to stop the stack and keep its data. The `app-data` volume holds SQLite, private PDFs, and application session keys. Other volumes hold the scanner signatures and the container’s certificate copies. `docker compose down --volumes` deletes these volumes, including demo accounts and uploads.
 
 ## Develop on Windows with a Docker scanner
 
-Install the .NET 10 SDK, Node.js 24 to match CI, and [qpdf 12.4 for Windows](https://github.com/qpdf/qpdf/releases/tag/v12.4.4). The portable qpdf ZIP can be extracted under the repo’s ignored `.scratch` folder. In the examples below its executable is at `.scratch/qpdf/bin/qpdf.exe`. It can also live elsewhere if you use its actual absolute path.
-
-Complete the [HTTPS setup](#set-up-https-on-windows). From the repository root, start the ClamAV container:
+On x64 Windows, install the .NET 10 SDK and Node.js 24, and start Docker with Linux containers enabled. Complete the [HTTPS setup](#set-up-https-on-windows) and run [Set up qpdf on Windows](#set-up-qpdf-on-windows). From the repository root, start the ClamAV container:
 
 ```powershell
 docker compose -f compose.yaml -f compose.dev.yaml up -d --wait --wait-timeout 300 scanner
 ```
 
-The overlay exposes ClamAV only on `127.0.0.1:3310`. The API and Vite still run on Windows. Continue with [Start the Windows API and frontend](#start-the-windows-api-and-frontend). To stop the scanner and keep its signatures, run `docker compose -f compose.yaml -f compose.dev.yaml stop scanner`.
+The first start may take a few minutes while ClamAV downloads its signatures. Once Compose reports the scanner healthy, continue with [Start the Windows API and frontend](#start-the-windows-api-and-frontend). The API connects to `127.0.0.1:3310`. To stop the scanner and keep its signatures, run `docker compose -f compose.yaml -f compose.dev.yaml stop scanner`.
 
 ## Develop on Windows without Docker
 
-Install the .NET 10 SDK and Node.js 24, and complete the [HTTPS setup](#set-up-https-on-windows). On x64 Windows, open PowerShell in the project folder that contains `README.md`. Run this block once to download qpdf and ClamAV from their official releases and unpack them into `.scratch`. [qpdf release](https://github.com/qpdf/qpdf/releases/tag/v12.4.4) · [ClamAV release](https://github.com/Cisco-Talos/clamav/releases/tag/clamav-1.5.5)
+On x64 Windows, install the .NET 10 SDK and Node.js 24. Complete the [HTTPS setup](#set-up-https-on-windows), run [Set up qpdf on Windows](#set-up-qpdf-on-windows), and return here to set up ClamAV. Run the following commands in PowerShell from the project folder. [ClamAV release](https://github.com/Cisco-Talos/clamav/releases/tag/clamav-1.5.5)
 
-If you already downloaded the ZIPs, put them in `.scratch/downloads` before running the block to reuse them.
+If you already have `clamav-1.5.5.win.x64.zip`, put it in `.scratch/downloads` to reuse it.
 
 ```powershell
-New-Item -ItemType Directory -Force -Path '.scratch/downloads', '.scratch/qpdf', '.scratch/clamav' | Out-Null
+New-Item -ItemType Directory -Force -Path '.scratch/downloads', '.scratch/clamav' | Out-Null
 
-$qpdfZip = '.scratch/downloads/qpdf-12.4.4-msvc64.zip'
 $clamavZip = '.scratch/downloads/clamav-1.5.5.win.x64.zip'
 
-if (!(Test-Path -LiteralPath $qpdfZip)) {
-    Invoke-WebRequest -UseBasicParsing -ErrorAction Stop `
-        -Uri 'https://github.com/qpdf/qpdf/releases/download/v12.4.4/qpdf-12.4.4-msvc64.zip' `
-        -OutFile "$qpdfZip.partial"
-    Move-Item -LiteralPath "$qpdfZip.partial" -Destination $qpdfZip -ErrorAction Stop
-}
 if (!(Test-Path -LiteralPath $clamavZip)) {
     Invoke-WebRequest -UseBasicParsing -ErrorAction Stop `
         -Uri 'https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.zip' `
@@ -84,17 +75,14 @@ if (!(Test-Path -LiteralPath $clamavZip)) {
     Move-Item -LiteralPath "$clamavZip.partial" -Destination $clamavZip -ErrorAction Stop
 }
 
-tar.exe -xf $qpdfZip -C .scratch/qpdf --strip-components 1
-if ($LASTEXITCODE -ne 0) { throw 'Could not extract the qpdf ZIP.' }
 tar.exe -xf $clamavZip -C .scratch/clamav --strip-components 1
 if ($LASTEXITCODE -ne 0) { throw 'Could not extract the ClamAV ZIP.' }
 
-Test-Path .scratch/qpdf/bin/qpdf.exe
 Test-Path .scratch/clamav/freshclam.exe
 Test-Path .scratch/clamav/clamd.exe
 ```
 
-Once all three checks return `True`, continue in the same terminal to create the scanner configs and download signatures. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+Once both checks return `True`, continue in the same terminal to create the scanner configs and download signatures. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
 
 ```powershell
 Set-Location .scratch/clamav
@@ -130,15 +118,39 @@ CommandReadTimeout 10
 .\freshclam.exe --config-file=.\freshclam-local.conf
 ```
 
-Once the signatures have downloaded, start ClamAV and leave the terminal running:
+Once `freshclam` finishes successfully, start ClamAV from the same directory and leave the terminal running:
 
 ```powershell
 .\clamd.exe --config-file=.\clamd-local.conf
 ```
 
-Continue with [Start the Windows API and frontend](#start-the-windows-api-and-frontend). On later runs, start `clamd` from the same directory. Run `freshclam` again when you need to update signatures. Ctrl+C stops the foreground scanner.
+Continue with [Start the Windows API and frontend](#start-the-windows-api-and-frontend). On later runs, open PowerShell in the project folder, run `Set-Location .scratch/clamav`, and start `clamd` again. Run `freshclam` from that directory when you need to update signatures. Ctrl+C stops the foreground scanner.
 
-### Start the Windows API and frontend
+## Set up qpdf on Windows
+
+Run this block once from the project folder for either Windows development setup. If you already have `qpdf-12.4.4-msvc64.zip`, put it in `.scratch/downloads` to reuse it. [qpdf release](https://github.com/qpdf/qpdf/releases/tag/v12.4.4)
+
+```powershell
+New-Item -ItemType Directory -Force -Path '.scratch/downloads', '.scratch/qpdf' | Out-Null
+
+$qpdfZip = '.scratch/downloads/qpdf-12.4.4-msvc64.zip'
+
+if (!(Test-Path -LiteralPath $qpdfZip)) {
+    Invoke-WebRequest -UseBasicParsing -ErrorAction Stop `
+        -Uri 'https://github.com/qpdf/qpdf/releases/download/v12.4.4/qpdf-12.4.4-msvc64.zip' `
+        -OutFile "$qpdfZip.partial"
+    Move-Item -LiteralPath "$qpdfZip.partial" -Destination $qpdfZip -ErrorAction Stop
+}
+
+tar.exe -xf $qpdfZip -C .scratch/qpdf --strip-components 1
+if ($LASTEXITCODE -ne 0) { throw 'Could not extract the qpdf ZIP.' }
+
+.\.scratch\qpdf\bin\qpdf.exe --version
+```
+
+Once qpdf prints its version, return to [Windows with a Docker scanner](#develop-on-windows-with-a-docker-scanner) or [Windows without Docker](#develop-on-windows-without-docker) to finish setting up the scanner.
+
+## Start the Windows API and frontend
 
 In a new PowerShell terminal at the repo root, start the API. Use your actual qpdf path if it differs from the example.
 
