@@ -5,7 +5,7 @@
 
 .brand {
   padding: 1.4rem 0;
-  color: #164f4b;
+  color: var(--accent);
   font-weight: 750;
 }
 
@@ -13,10 +13,9 @@
   max-width: 28rem;
   margin: clamp(1.5rem, 8vw, 6rem) auto;
   padding: clamp(1.35rem, 6vw, 2.5rem);
-  background: #fff;
-  border: 1px solid #cedfdd;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 1rem;
-  box-shadow: 0 16px 40px #164f4b12;
 }
 
 .panel h1 {
@@ -32,7 +31,7 @@
 }
 
 .panel label, .panel dt {
-  color: #3a555e;
+  color: var(--muted);
   font-weight: 650;
 }
 
@@ -41,7 +40,9 @@
   min-width: 0;
   padding: 0.65rem 0.75rem;
   margin-bottom: 0.5rem;
-  border: 1px solid #829ca1;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid #627881;
   border-radius: 0.5rem;
 }
 
@@ -50,8 +51,8 @@
   padding: 0.55rem 1.15rem;
   border: 0;
   border-radius: 0.5rem;
-  color: #fff;
-  background: #164f4b;
+  color: var(--accent-ink);
+  background: var(--accent);
   font-weight: 650;
   cursor: pointer;
 }
@@ -68,45 +69,87 @@
 
 .error {
   margin: 1rem 0 0;
-  color: #98262b;
-}
-
-.account-panel, .upload-area .panel {
-  max-width: none;
-  margin: 0 0 1.25rem;
-  padding: 1.5rem;
+  color: var(--error);
 }
 
 .upload-area {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
-  align-items: start;
+  margin-bottom: 1.25rem;
+}
+
+.upload-area .panel {
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 1.5rem;
 }
 
 .upload-area h2 {
   margin: 0 0 1rem;
 }
 
+.uploads-list {
+  grid-column: 1 / -1;
+}
+
 .table-scroll {
   overflow-x: auto;
 }
 
-.upload-area table {
+.uploads-list table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
+  white-space: nowrap;
 }
 
-.upload-area th, .upload-area td {
+.uploads-list th, .uploads-list td {
   padding: 0.5rem;
-  border-bottom: 1px solid #cedfdd;
-  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+
+.uploads-list th {
+  color: var(--muted);
+}
+
+.upload-status {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.upload-status[data-status="Pending"] {
+  color: #fbd38d;
+  background: #4a310f;
+}
+
+.upload-status[data-status="Inspecting"] {
+  color: #a7d4ff;
+  background: #193652;
+}
+
+.upload-status[data-status="Approved"] {
+  color: #9ce5bd;
+  background: #15382b;
+}
+
+.upload-status[data-status="Rejected"] {
+  color: #ffb4bd;
+  background: #4a242a;
+}
+
+.upload-status[data-status="InspectionFailed"] {
+  color: #e5c7ff;
+  background: #3d2b52;
 }
 
 @media (max-width: 45rem) {
   .upload-area {
-    grid-template-columns: 1fr;
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
 }
