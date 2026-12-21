@@ -4,7 +4,7 @@ SecureFileUpload is a proof of concept for accepting uploads, inspecting them in
 
 ## Current status
 
-The repository contains the ASP.NET Core API and React starter projects, plus separate xUnit unit and integration test projects. The API and frontend run separately at this stage. Authentication, upload quarantine, inspection, and real-time status updates are planned features.
+The ASP.NET Core API and React app support signing in, restoring the session on a page refresh, and signing out. ASP.NET Core Identity stores the accounts in SQLite. The API migrates the database at startup and uses HTTPS-only, HttpOnly session cookies and CSRF tokens for sign-in and sign-out.
 
 ## Prerequisites
 
@@ -14,16 +14,24 @@ The repository contains the ASP.NET Core API and React starter projects, plus se
 
 ## Run locally
 
-From the repository root, trust the ASP.NET Core development certificate and start the API:
+From the repository root, trust the ASP.NET Core development certificate and export it for Vite. The local certificate and private key stay in the ignored `.certs` directory.
 
 ```powershell
 dotnet dev-certs https --trust
+New-Item -ItemType Directory -Force .certs | Out-Null
+dotnet dev-certs https --export-path .certs/localhost.pem --format PEM --no-password
+```
+
+Start the API with demo seeding explicitly enabled.
+
+```powershell
+$env:DemoAccounts__Enabled = 'true'
 dotnet run --project backend/src/SecureFileUpload.Api --launch-profile https
 ```
 
-In Visual Studio, open `backend/SecureFileUpload.slnx`, set `SecureFileUpload.Api` as the startup project, and select the `https` launch profile. Use the URL printed by the API to confirm it started.
+For Visual Studio, open `backend/SecureFileUpload.slnx`, set `SecureFileUpload.Api` as the startup project, and select the `https` launch profile. Set `DemoAccounts__Enabled=true` in the local launch environment if you want demo accounts.
 
-In a second terminal, run the frontend from the repository root:
+In a second terminal, run the frontend from the repository root.
 
 ```powershell
 cd frontend
@@ -31,9 +39,16 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite.
+Open the HTTPS URL printed by Vite, typically `https://localhost:5173`. Vite proxies API requests to `https://localhost:7283` using the exported development certificate.
 
-## Verify the scaffold
+| Role | Email | Password |
+| --- | --- | --- |
+| User | `user@example.test` | `DemoUser!2026` |
+| Admin | `admin@example.test` | `DemoAdmin!2026` |
+
+Use these known demo credentials on a local instance only. The default database is `.local/secure-file-upload.db` at the repository root. Set `Storage__Root` to an absolute path to use a separate data directory. Turning seeding off leaves any existing accounts in that database.
+
+## Verify
 
 From the repository root:
 
@@ -41,9 +56,12 @@ From the repository root:
 dotnet test backend/SecureFileUpload.slnx
 cd frontend
 npm.cmd ci
+npm.cmd test
 npm.cmd run lint
 npm.cmd run build
 ```
+
+To smoke-test sign-in, use each demo account, refresh and verify that the email and role still appear, then sign out and refresh again. In an authenticated browser tab, `/api/auth/admin` returns 204 for the Admin and 403 for the User. An anonymous session lookup returns 401.
 
 ## Project layout
 
@@ -59,6 +77,6 @@ frontend/
 
 ## Planned architecture
 
-The feature-organized API will use ASP.NET Core Identity with cookies, SQLite for upload status and pending scan work, and private local storage for file contents. A background worker will process pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
+SQLite will track upload status and pending scan work, and private local storage will hold the original bytes. A background worker will process pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
 
 Inspection providers will be replaceable independently. The proof of concept will use one self-hosted provider per inspection role. Provider choices and setup will be documented here once confirmed. The full demo will run with Docker Compose, with a separate Windows development path for running the API and frontend directly.
