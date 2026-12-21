@@ -37,7 +37,7 @@ export function useUploadUpdates() {
     connection.on('UploadsChanged', refresh)
     connection.onreconnected(refresh)
     connection.onclose(scheduleRetry)
-    void start()
+    retry = setTimeout(() => void start(), 0)
 
     return () => {
       disposed = true
