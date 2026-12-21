@@ -49,7 +49,7 @@ services:
       retries: 12
 
   scanner:
-    image: clamav/clamav:1.5.5
+    image: clamav/clamav:1.5.5-debian
     volumes:
       - ./deploy/clamd.conf:/etc/clamav/clamd.conf:ro
       - scanner-data:/var/lib/clamav
