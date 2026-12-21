@@ -1,14 +1,40 @@
 # SecureFileUpload
 
-SecureFileUpload is a local proof of concept for accepting, inspecting, and releasing PDFs. ASP.NET Core Identity provides demo sign-in, SQLite records upload and inspection state, and SignalR keeps the React upload list current. Owners and Admins can download approved original PDF attachments.
+Sign in, upload a PDF, and watch its inspection status update in the browser. When both checks pass, the owner and Admins can download the original PDF. This repository is a local proof of concept.
 
-The [architecture guide](ARCHITECTURE.md) shows how the frontend, API, storage, and scanners work together, with diagrams of the system and upload lifecycle.
+- [Architecture](ARCHITECTURE.md) shows how the browser, API, storage, and scanners fit together.
+- [Technical walkthrough](TECHNICAL-WALKTHROUGH.md) follows a PDF from upload through live status and approved download, and explains the packages behind each step.
+
+## Choose how to run it
+
+| Setup | What you need on the host | Where the PDF tools run | Open |
+| --- | --- | --- | --- |
+| [Full Docker Compose](#run-with-docker-compose) | Docker with Compose v2 and Linux containers. On Windows, the .NET 10 SDK for the certificate. On Linux or macOS, OpenSSL. | Docker downloads qpdf during the build and pulls the ClamAV image. | `https://localhost:8443` |
+| [Windows development with a Docker scanner](#develop-on-windows-with-a-docker-scanner) | .NET 10 SDK, Node.js 24, Windows qpdf, and Docker with Compose v2. | qpdf runs on Windows. Docker pulls and runs ClamAV. | `https://localhost:5173` |
+| [Windows development without Docker](#develop-on-windows-without-docker) | .NET 10 SDK, Node.js 24, Windows qpdf, and Windows ClamAV. | Both tools run on Windows. Use the portable ZIPs linked below. | `https://localhost:5173` |
+
+## Set up HTTPS on Windows
+
+Run this once from the repository root. If you already trust your ASP.NET Core development certificate on this Windows account, skip the first line. The other two lines export the existing certificate and its key for Docker or Vite. If you already exported the same certificate in this checkout, reuse those files.
+
+```powershell
+dotnet dev-certs https --trust
+New-Item -ItemType Directory -Force .certs | Out-Null
+dotnet dev-certs https --export-path .certs/localhost.pem --format PEM --no-password
+```
+
+You can check trust without changing it by running `dotnet dev-certs https --check --trust`. Adding trust persists in your Windows user certificate store. The export uses the valid certificate from that store when one exists and writes `localhost.pem` and `localhost.key` to the ignored `.certs` directory. Keep the private key local. Re-export if you replace the development certificate or delete the files. [Microsoft’s .NET certificate command reference](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs)
 
 ## Run with Docker Compose
 
-Use Docker with the Compose v2 plugin and Linux containers. Allow at least 5 GiB of memory for Docker, including up to 4 GiB for ClamAV. The build pulls public images and qpdf, and ClamAV updates signatures from its public database mirrors.
+Allow at least 5 GiB of memory for Docker. On Windows, complete the [HTTPS setup](#set-up-https-on-windows), then run this from the repository root:
 
-From the repository root on Linux or macOS, generate a local HTTPS certificate and start the stack.
+```powershell
+$env:SFU_DEMO_ACCOUNTS = 'true'
+docker compose up --build -d --wait --wait-timeout 300
+```
+
+On Linux or macOS, create the certificate and start the stack from the repository root:
 
 ```bash
 mkdir -p .certs
@@ -17,45 +43,92 @@ openssl req -x509 -newkey rsa:2048 -sha256 -days 365 -noenc -subj /CN=localhost 
 SFU_DEMO_ACCOUNTS=true docker compose up --build -d --wait --wait-timeout 300
 ```
 
-On Windows with the .NET 10 SDK, use the trusted ASP.NET Core development certificate.
+Open **https://localhost:8443** when the app and scanner are healthy. On the first start, ClamAV downloads its signatures. If you generated the certificate with OpenSSL, trust the public certificate in your local browser’s trust store. You can check the endpoint directly with `curl --cacert .certs/localhost.pem https://localhost:8443/healthz`. Set `SFU_HTTPS_PORT` before starting Compose if you need a different host port.
+
+On subsequent runs, reuse the certificate files and rerun the start command. Use `docker compose down` to stop the stack and keep its data. The `app-data` volume holds SQLite, private PDFs, and application session keys. Other volumes hold the scanner signatures and the container’s certificate copies. `docker compose down --volumes` deletes these volumes, including demo accounts and uploads.
+
+## Develop on Windows with a Docker scanner
+
+Install the .NET 10 SDK, Node.js 24 to match CI, and [qpdf 12.4 for Windows](https://github.com/qpdf/qpdf/releases/tag/v12.4.4). The portable qpdf ZIP can be extracted under the repo’s ignored `.scratch` folder. In the examples below its executable is at `.scratch/qpdf/bin/qpdf.exe`. It can also live elsewhere if you use its actual absolute path.
+
+Complete the [HTTPS setup](#set-up-https-on-windows). From the repository root, start the ClamAV container:
 
 ```powershell
-dotnet dev-certs https --trust
-New-Item -ItemType Directory -Force .certs | Out-Null
-dotnet dev-certs https --export-path .certs/localhost.pem --format PEM --no-password
-$env:SFU_DEMO_ACCOUNTS = 'true'
-docker compose up --build -d --wait --wait-timeout 300
+docker compose -f compose.yaml -f compose.dev.yaml up -d --wait --wait-timeout 300 scanner
 ```
 
-Open `https://localhost:8443` after the app and scanner are healthy. For an OpenSSL-generated certificate, trust `.certs/localhost.pem` in the local browser's trust store. `curl --cacert .certs/localhost.pem https://localhost:8443/healthz` checks the HTTPS endpoint directly. Set `SFU_HTTPS_PORT` before starting Compose to choose a different local port.
+The overlay exposes ClamAV only on `127.0.0.1:3310`. The API and Vite still run on Windows. Continue with [Start the Windows API and frontend](#start-the-windows-api-and-frontend). To stop the scanner and keep its signatures, run `docker compose -f compose.yaml -f compose.dev.yaml stop scanner`.
 
-| Role | Email | Password |
-| --- | --- | --- |
-| User | `user@example.test` | `DemoUser!2026` |
-| Admin | `admin@example.test` | `DemoAdmin!2026` |
+## Develop on Windows without Docker
 
-Use these known credentials on a local demo instance. Demo seeding is opt-in and idempotent. Turning seeding off leaves existing accounts in persisted data.
+Install the .NET 10 SDK and Node.js 24, and complete the [HTTPS setup](#set-up-https-on-windows). On x64 Windows, download the portable ZIPs and extract their contents so the executables are at the paths shown. Keep the files that ship with each executable in its extracted directory.
 
-Compose stores SQLite, quarantined originals, and session keys in the `app-data` volume. It stores the scanner's signature database separately. Use `docker compose down` to stop the stack and keep its data. `docker compose down --volumes` also removes the local accounts, upload records, originals, certificates copied into Docker, and scanner signatures.
+| ZIP | Example executable path under the repo root |
+| --- | --- |
+| `qpdf-12.4.4-msvc64.zip` | `.scratch/qpdf/bin/qpdf.exe` |
+| `clamav-1.5.5.win.x64.zip` | `.scratch/clamav/clamd.exe` and `.scratch/clamav/freshclam.exe` |
 
-## Develop on Windows
+The ignored `.scratch` folder and its tools are local to each checkout. [qpdf releases](https://github.com/qpdf/qpdf/releases/tag/v12.4.4) · [ClamAV downloads](https://www.clamav.net/downloads)
 
-Install the .NET 10 SDK, Node.js 22.12 or newer, and qpdf 12.4. Export the ASP.NET Core certificate using the Windows commands above. To run just the scanner, use the overlay from the repository root.
+In a scanner terminal at the repo root, create the Windows scanner configs and download signatures once. The config uses loopback and the API’s default port, `3310`. [ClamAV signature management](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
 
 ```powershell
-docker compose -f compose.yaml -f compose.dev.yaml up -d --wait scanner
+Set-Location .scratch/clamav
+$db = (New-Item -ItemType Directory -Force database).FullName
+
+$freshclamConfig = @"
+DatabaseDirectory $db
+DatabaseMirror database.clamav.net
+"@
+
+$clamdConfig = @"
+DatabaseDirectory $db
+Foreground yes
+TCPAddr 127.0.0.1
+TCPSocket 3310
+ScanPDF yes
+HeuristicAlerts yes
+AlertExceedsMax yes
+StreamMaxLength 32M
+MaxFileSize 32M
+MaxScanSize 128M
+MaxScanTime 45000
+MaxRecursion 12
+MaxFiles 1000
+MaxThreads 2
+MaxQueue 8
+ReadTimeout 30
+CommandReadTimeout 10
+"@
+
+[IO.File]::WriteAllText((Join-Path $PWD.Path 'freshclam-local.conf'), $freshclamConfig)
+[IO.File]::WriteAllText((Join-Path $PWD.Path 'clamd-local.conf'), $clamdConfig)
+.\freshclam.exe --config-file=.\freshclam-local.conf
 ```
 
-Start the native API. Update the qpdf path for your installation.
+Once the signatures have downloaded, start ClamAV and leave the terminal running:
+
+```powershell
+.\clamd.exe --config-file=.\clamd-local.conf
+```
+
+Continue with [Start the Windows API and frontend](#start-the-windows-api-and-frontend). On later runs, start `clamd` from the same directory. Run `freshclam` again when you need to update signatures. Ctrl+C stops the foreground scanner.
+
+### Start the Windows API and frontend
+
+In a new PowerShell terminal at the repo root, start the API. Use your actual qpdf path if it differs from the example.
 
 ```powershell
 $env:DemoAccounts__Enabled = 'true'
 $env:Inspection__Enabled = 'true'
-$env:Inspection__Qpdf__Executable = 'C:\tools\qpdf\bin\qpdf.exe'
+$env:Inspection__Qpdf__Executable = (Resolve-Path '.scratch/qpdf/bin/qpdf.exe').Path
+
 dotnet run --project backend/src/SecureFileUpload.Api --launch-profile https
 ```
 
-In a second terminal, start Vite and open the printed HTTPS URL, typically `https://localhost:5173`. Vite forwards API and WebSocket traffic to `https://localhost:7283`.
+Both scanner setups above use `3310`. If your existing Windows ClamAV config uses another port, such as `13310`, set `$env:Inspection__ClamAv__Port = '13310'` before starting the API. If you only want to explore sign-in and uploads, you can omit the inspection settings and skip the scanner. Uploads will remain **Pending**.
+
+In a second terminal at the repo root, start Vite:
 
 ```powershell
 Set-Location frontend
@@ -63,30 +136,34 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-The native API stores data in `.local`. Set `Storage__Root` to an absolute path to isolate it. Visual Studio users can open `backend/SecureFileUpload.slnx` and choose the API's `https` profile with the same environment variables.
+Open **https://localhost:5173**. Vite forwards API and WebSocket traffic to `https://localhost:7283`. Visual Studio users can open `backend/SecureFileUpload.slnx` and use the API’s `https` profile with the same settings.
 
-## PDF policy and providers
+Run `npm.cmd ci` on the first checkout, after a lockfile change, or when `node_modules` is missing. It installs locked frontend dependencies locally, including Vite. For later starts, run only `npm.cmd run dev`. Start the scanner and API again as needed. Repeat the `$env:` settings in a new backend terminal. Stop the API and Vite with Ctrl+C.
 
-Upload one file at a time. The API checks the `.pdf` extension and PDF header before assigning a generated name and copying the bytes to private storage. The default limit is 25 MiB. Set `Uploads__MaxBytes` to change it.
+## Try the demo
 
-- [qpdf](https://qpdf.readthedocs.io/en/stable/) verifies structure and inspects objects without rewriting the original. It rejects structural damage, encryption and password protection, JavaScript, automatic actions, attachments, XFA, and rich media. Ordinary HTTP and HTTPS links, internal navigation, and basic fillable forms can pass.
-- [ClamAV](https://docs.clamav.net/manual/Usage/ClamdProtocol.html) scans the original bytes over INSTREAM. Use a private daemon configured to scan PDFs and report supported scan limits. The provided configuration is in `deploy/clamd.conf`. Compose keeps the scanner port on its internal network. The Windows overlay publishes it on loopback.
+| Role | Email | Password |
+| --- | --- | --- |
+| User | `user@example.test` | `DemoUser!2026` |
+| Admin | `admin@example.test` | `DemoAdmin!2026` |
 
-Both checks must pass before release. When a provider times out, fails, or reports an incomplete or skipped check, the file stays private. SQLite retains pending work across restart, with up to three total attempts. The worker records policy rejection before deleting rejected bytes and retries incomplete cleanup. Inspection failures retain their private bytes.
+Sign in as the demo User, upload one ordinary PDF, and watch the status change. When it reaches **Approved**, use the download action to retrieve the original. Admins can see upload owners and download approved files from any owner. These credentials are for local development. Demo account creation is opt-in and idempotent. Turning it off leaves existing accounts in persisted data.
 
-`Inspection__Qpdf__Executable`, `Inspection__ClamAv__Host`, and `Inspection__ClamAv__Port` configure the providers. The scanner adapter streams up to 32 MiB by default. Align `Inspection__ClamAv__MaxInputBytes` with the daemon's `StreamMaxLength` and `MaxFileSize` if changing it. Worker poll, retry, and attempt timings can be set with `Inspection__PollInterval`, `Inspection__RetryDelay`, and `Inspection__AttemptTimeout`. Use .NET time spans such as `00:00:02`.
+## Local settings and what stays on disk
 
-To substitute a provider, replace its `IPdfInspector` or `IMalwareScanner` registration independently. Implementations return passed, rejected, or unavailable results and honor cancellation. Run one application instance per storage root. With inspection disabled, new uploads stay pending.
+| Scope | Settings |
+| --- | --- |
+| Compose inputs | `SFU_DEMO_ACCOUNTS` enables demo seeding. `SFU_HTTPS_PORT` changes the host port from `8443`. |
+| Windows API | `DemoAccounts__Enabled`, `Inspection__Enabled`, and `Inspection__Qpdf__Executable` configure the demo and inspection. `Inspection__ClamAv__Host` and `Inspection__ClamAv__Port` default to `127.0.0.1:3310`. |
+| Storage and sizes | `Storage__Root` accepts an absolute path for isolated data. `Uploads__MaxBytes` defaults to 25 MiB. `Inspection__ClamAv__MaxInputBytes` defaults to 32 MiB. Keep the latter aligned with the daemon’s `StreamMaxLength` and `MaxFileSize`. |
+| Inspection timing | `Inspection__PollInterval`, `Inspection__RetryDelay`, and `Inspection__AttemptTimeout` default to one second, two seconds, and 60 seconds. Use .NET time spans such as `00:00:02`. |
+| Frontend | Vite’s local URLs and TLS paths are in [vite.config.ts](frontend/vite.config.ts). The browser app uses relative API URLs. |
 
-## Live status and downloads
+PowerShell `$env:` assignments apply to that terminal and its child processes. Close the terminal or remove a setting with a command such as `Remove-Item Env:Inspection__ClamAv__Port` before restarting the affected process. The local API writes data to `.local` by default. The portable scanner files, exported PEM files, and installed frontend dependencies remain in the checkout. npm and NuGet can also populate user-level download caches. Certificate trust and Docker storage persist independently of the terminal.
 
-The upload list shows Pending, Inspecting, Approved, Rejected, and Inspection failed. SignalR notifies the owner and Admin viewers of changes. TanStack Query reloads the REST list after notifications and reconnects. A page refresh reads the current SQLite state.
+## Verify the project
 
-Users can view their own records and download their own approved PDFs. Admins can view the Owner ID on every record and download approved PDFs from any owner. Every download requires an approved verdict.
-
-## Verify
-
-Run the backend and frontend checks from the repository root.
+The commands above start the app. Use the commands below when you want to run tests or build the frontend.
 
 ```powershell
 dotnet test backend/SecureFileUpload.slnx
@@ -97,17 +174,13 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-To run Playwright against the Windows development setup, start the scanner, set the qpdf executable as shown above, and leave the API and Vite ports free. From `frontend`, install the Chromium test browser and run the suite. Playwright starts both application processes with isolated test storage.
+To test your Windows setup with Playwright, leave the API and Vite ports free, start the scanner, and set the qpdf executable and any scanner address overrides in the terminal that launches Playwright. From `frontend`, install Chromium once and run the browser suite:
 
 ```powershell
 npx.cmd playwright install chromium
 npm.cmd run test:e2e
 ```
 
-To test a running Compose stack from `frontend`, set `SFU_E2E_BASE_URL=https://localhost:8443` before running `npm run test:e2e`. Set `SFU_E2E_COMPOSE=1` to additionally recreate the application container and verify its session, records, and original download survive. Use these tests with a local demo instance.
+Playwright starts the API and Vite with test storage under `.scratch/e2e-data`. Set `SFU_E2E_BASE_URL` to target a running demo instead. Set `SFU_E2E_COMPOSE=1` with a running Compose demo to also test persistence after recreating the app container. `SFU_E2E_CHANNEL` can select an installed browser channel. [Playwright configuration](frontend/playwright.config.ts)
 
-Set `SFU_TEST_QPDF` to the qpdf executable and `SFU_TEST_CLAMAV_HOST` to a running daemon to enable the real provider integration checks. `SFU_TEST_CLAMAV_PORT` overrides port 3310. Where the host permits the official [EICAR test artifact](https://www.eicar.org/download-anti-malware-testfile/), set `SFU_TEST_EICAR_PATH` to exercise a real detection. GitHub Actions runs the fresh Compose and Playwright checks and the real provider suite on Linux.
-
-## Current limitations
-
-The demo uses one app instance and one inspection worker with local storage. It accepts PDFs only and relies on the supported checks and current antivirus signatures. Quarantined inspection failures have no automatic expiry. The Linux app volume contains private originals, database records, and session keys and relies on its filesystem permissions. On Windows the session key files are protected with DPAPI.
+The real provider tests use `SFU_TEST_QPDF`, `SFU_TEST_CLAMAV_HOST`, and optional `SFU_TEST_CLAMAV_PORT` (default `3310`). Where permitted, `SFU_TEST_EICAR_PATH` enables the live antivirus detection check with the official [EICAR test artifact](https://www.eicar.org/download-anti-malware-testfile/). GitHub Actions provisions a fresh Linux Compose stack and runs the frontend checks, browser suite, and backend/provider tests. [Verification workflow](.github/workflows/verification.yml)
