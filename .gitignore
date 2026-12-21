@@ -1,0 +1,24 @@
+# Local planning and application data
+/.scratch/
+/.local/
+/.certs/
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+
+# .NET and Visual Studio
+[Bb]in/
+[Oo]bj/
+.vs/
+TestResults/
+*.user
+*.suo
+
+# Frontend output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/

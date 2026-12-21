@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SecureFileUpload.Api/SecureFileUpload.Api.csproj" Id="bd873146-e4b3-4075-a116-5c5587a2451a" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SecureFileUpload.IntegrationTests/SecureFileUpload.IntegrationTests.csproj" Id="83ce35e5-7eec-4130-b59d-4f8a120a3418" />
+    <Project Path="tests/SecureFileUpload.UnitTests/SecureFileUpload.UnitTests.csproj" Id="0c9b0b61-2aca-4e44-9d1e-275f6e3af5b9" />
+  </Folder>
+</Solution>
