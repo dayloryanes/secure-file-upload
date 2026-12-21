@@ -215,7 +215,19 @@ namespace SecureFileUpload.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("CleanupPending")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InspectionNote")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("NextAttemptUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OriginalName")
@@ -236,6 +248,8 @@ namespace SecureFileUpload.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId", "CreatedUtc");
+
+                    b.HasIndex("Status", "NextAttemptUtc", "CreatedUtc");
 
                     b.ToTable("Uploads");
                 });

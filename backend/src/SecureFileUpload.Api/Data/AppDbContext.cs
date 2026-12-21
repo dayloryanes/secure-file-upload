@@ -15,6 +15,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ide
         var uploads = builder.Entity<UploadRecord>();
         uploads.Property(record => record.Status).HasConversion<string>();
         uploads.HasIndex(record => new { record.OwnerId, record.CreatedUtc });
+        uploads.HasIndex(record => new { record.Status, record.NextAttemptUtc, record.CreatedUtc });
         uploads.HasOne<IdentityUser>().WithMany().HasForeignKey(record => record.OwnerId)
             .OnDelete(DeleteBehavior.Restrict);
     }

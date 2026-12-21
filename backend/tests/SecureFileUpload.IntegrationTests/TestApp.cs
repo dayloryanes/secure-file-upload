@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace SecureFileUpload.IntegrationTests;
 
-internal sealed class TestApp(string dataPath, bool seed = true, int maxUploadBytes = 64) : WebApplicationFactory<Program>
+internal sealed class TestApp(string dataPath, bool seed = true, int maxUploadBytes = 64, Action<IServiceCollection>? configure = null) : WebApplicationFactory<Program>
 {
     public HttpClient CreateHttpsClient() => CreateClient(new()
     {
@@ -13,14 +15,22 @@ internal sealed class TestApp(string dataPath, bool seed = true, int maxUploadBy
         AllowAutoRedirect = false,
     });
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
                 ["Storage:Root"] = dataPath,
                 ["DemoAccounts:Enabled"] = seed.ToString(),
                 ["Uploads:MaxBytes"] = maxUploadBytes.ToString(),
+                ["Inspection:PollInterval"] = "00:00:00.050",
+                ["Inspection:RetryDelay"] = "00:00:00",
             }));
+        if (configure is not null)
+        {
+            builder.ConfigureTestServices(configure);
+        }
+    }
 }
 
 internal sealed class TestData : IDisposable

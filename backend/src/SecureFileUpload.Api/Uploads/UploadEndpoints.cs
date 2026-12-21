@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using SecureFileUpload.Api.Authentication;
 using SecureFileUpload.Api.Data;
+using SecureFileUpload.Api.Inspection;
 
 namespace SecureFileUpload.Api.Uploads;
 
@@ -37,7 +38,7 @@ internal static class UploadEndpoints
 
     private static async Task<IResult> AcceptAsync(
         HttpContext context, UserManager<IdentityUser> users, AppDbContext db, AppStorage storage,
-        IOptions<UploadOptions> options, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+        IOptions<UploadOptions> options, InspectionWakeup inspectionWakeup, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         var owner = users.GetUserId(context.User);
         if (owner is null)
@@ -138,6 +139,7 @@ internal static class UploadEndpoints
             db.Uploads.Add(record);
             // If the database write has an uncertain outcome, leave the private file for startup reconciliation.
             await db.SaveChangesAsync(CancellationToken.None);
+            inspectionWakeup.Signal();
             return TypedResults.Accepted((string?)null, UploadView.From(record));
         }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)
