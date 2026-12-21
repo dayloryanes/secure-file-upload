@@ -3,6 +3,14 @@ export type Account = {
   role: 'User' | 'Admin'
 }
 
+export type DemoCredential = Account & { password: string }
+
+export async function readDemoAccounts(signal: AbortSignal): Promise<DemoCredential[]> {
+  const response = await fetch('/api/auth/demo-accounts', { signal })
+  if (!response.ok) return []
+  return response.json()
+}
+
 export async function readSession(signal?: AbortSignal): Promise<Account | null> {
   const response = await fetch('/api/auth/session', { signal })
   if (response.status === 401) return null

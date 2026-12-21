@@ -1,9 +1,44 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { readSession, sendWithCsrf } from './api'
-import type { Account } from './api'
+import { readDemoAccounts, readSession, sendWithCsrf } from './api'
+import type { Account, DemoCredential } from './api'
 import { Uploads } from './Uploads'
 import './App.css'
+
+function DemoAccountReference() {
+  const [accounts, setAccounts] = useState<DemoCredential[]>([])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    readDemoAccounts(controller.signal)
+      .then((credentials) => {
+        if (!controller.signal.aborted) setAccounts(credentials)
+      })
+      .catch(() => {
+        // The sign-in form remains usable if the optional reference is unavailable.
+      })
+    return () => controller.abort()
+  }, [])
+
+  if (accounts.length === 0) return null
+
+  return (
+    <section className="demo-accounts" aria-labelledby="demo-accounts-heading">
+      <h2 id="demo-accounts-heading">Demo accounts</h2>
+      {accounts.map(({ email, password, role }) => (
+        <div key={email}>
+          <h3>{role}</h3>
+          <dl>
+            <dt>Email</dt>
+            <dd><code>{email}</code></dd>
+            <dt>Password</dt>
+            <dd><code>{password}</code></dd>
+          </dl>
+        </div>
+      ))}
+    </section>
+  )
+}
 
 function App() {
   const [account, setAccount] = useState<Account | null>(null)
@@ -97,6 +132,7 @@ function App() {
             <dd>{account.role}</dd>
           </dl>
           <button type="button" disabled={submitting} onClick={signOut}>Sign out</button>
+          {error && <p className="error" role="alert">{error}</p>}
         </>
       ) : (
         <>
@@ -108,9 +144,10 @@ function App() {
             <input id="password" name="password" type="password" autoComplete="current-password" required />
             <button type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
           </form>
+          {error && <p className="error" role="alert">{error}</p>}
+          <DemoAccountReference />
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
     </section>
   )
 

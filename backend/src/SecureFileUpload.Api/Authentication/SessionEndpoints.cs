@@ -5,9 +5,18 @@ namespace SecureFileUpload.Api.Authentication;
 
 internal static class SessionEndpoints
 {
-    public static void MapSessionEndpoints(this WebApplication app)
+    public static void MapSessionEndpoints(this WebApplication app, bool demoAccountsEnabled)
     {
         var auth = app.MapGroup("/api/auth");
+
+        if (demoAccountsEnabled)
+        {
+            auth.MapGet("/demo-accounts", (HttpContext context) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return TypedResults.Ok(DemoAccounts.Credentials);
+            });
+        }
 
         auth.MapGet("/csrf", (HttpContext context, IAntiforgery antiforgery) =>
             TypedResults.Ok(new { token = antiforgery.GetAndStoreTokens(context).RequestToken }));

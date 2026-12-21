@@ -7,13 +7,21 @@ internal static class DemoAccounts
     public const string UserRole = "User";
     public const string AdminRole = "Admin";
 
+    public static IReadOnlyList<DemoCredential> Credentials { get; } =
+    [
+        new("user@example.test", "DemoUser!2026", UserRole),
+        new("admin@example.test", "DemoAdmin!2026", AdminRole),
+    ];
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
         var users = services.GetRequiredService<UserManager<IdentityUser>>();
 
-        await SeedAccountAsync("user@example.test", "DemoUser!2026", UserRole);
-        await SeedAccountAsync("admin@example.test", "DemoAdmin!2026", AdminRole);
+        foreach (var (email, password, role) in Credentials)
+        {
+            await SeedAccountAsync(email, password, role);
+        }
 
         async Task SeedAccountAsync(string email, string password, string role)
         {
@@ -35,6 +43,8 @@ internal static class DemoAccounts
             }
         }
     }
+
+    internal sealed record DemoCredential(string Email, string Password, string Role);
 
     private static void RequireSuccess(IdentityResult result)
     {

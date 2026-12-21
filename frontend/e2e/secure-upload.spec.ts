@@ -13,8 +13,11 @@ const repository = fileURLToPath(new URL('../../', import.meta.url))
 async function signIn(page: Page, role: 'User' | 'Admin') {
   const websocket = page.waitForEvent('websocket', (socket) => socket.url().includes('/api/uploads/status'))
   await page.goto('/')
-  await page.getByLabel('Email').fill(`${role.toLowerCase()}@example.test`)
-  await page.getByLabel('Password').fill(`Demo${role}!2026`)
+  const reference = page.getByRole('region', { name: 'Sign in' }).getByRole('region', { name: 'Demo accounts' })
+  const email = await reference.getByText(`${role.toLowerCase()}@example.test`, { exact: true }).innerText()
+  const password = await reference.getByText(`Demo${role}!2026`, { exact: true }).innerText()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByText(role, { exact: true })).toBeVisible()
   return websocket
@@ -42,6 +45,7 @@ test('keeps demo sessions across refresh and signs out', async ({ page }) => {
   expect((await page.request.get('/api/auth/admin')).status()).toBe(403)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Demo accounts' })).toBeVisible()
   expect((await page.request.get('/api/auth/session')).status()).toBe(401)
 })
 

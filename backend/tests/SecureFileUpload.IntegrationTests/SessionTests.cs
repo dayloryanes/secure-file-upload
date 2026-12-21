@@ -19,6 +19,13 @@ public sealed class SessionTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/session")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/admin")).StatusCode);
 
+        using var demo = await client.GetAsync("/api/auth/demo-accounts");
+        Assert.Equal(HttpStatusCode.OK, demo.StatusCode);
+        Assert.True(demo.Headers.CacheControl?.NoStore);
+        var accounts = await demo.Content.ReadFromJsonAsync<DemoCredential[]>();
+        Assert.NotNull(accounts);
+        Assert.Contains(new DemoCredential(email, password, role), accounts);
+
         using var login = await SignInAsync(client, email, password);
         Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
         var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"),
@@ -62,6 +69,8 @@ public sealed class SessionTests
         await using (var app = new TestApp(data.Path, seed: false))
         using (var client = app.CreateHttpsClient())
         {
+            using var demo = await client.GetAsync("/api/auth/demo-accounts");
+            Assert.Equal(HttpStatusCode.NotFound, demo.StatusCode);
             using var response = await SignInAsync(client, "user@example.test", "DemoUser!2026");
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
@@ -99,5 +108,6 @@ public sealed class SessionTests
         (await client.GetFromJsonAsync<CsrfResponse>("/api/auth/csrf"))!.Token;
 
     private sealed record Account(string Email, string Role);
+    private sealed record DemoCredential(string Email, string Password, string Role);
     private sealed record CsrfResponse(string Token);
 }
