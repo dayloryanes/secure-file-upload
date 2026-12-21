@@ -19,6 +19,18 @@ builder.Services.AddOptions<InspectionOptions>().BindConfiguration("Inspection")
         "Inspection timing values are outside the supported range.")
     .ValidateOnStart();
 builder.Services.AddHostedService<InspectionWorker>();
+if (builder.Configuration.GetValue<bool>("Inspection:Enabled"))
+{
+    builder.Services.AddOptions<QpdfOptions>().BindConfiguration("Inspection:Qpdf")
+        .Validate(options => !string.IsNullOrWhiteSpace(options.Executable), "Configure the qpdf executable.")
+        .ValidateOnStart();
+    builder.Services.AddOptions<ClamAvOptions>().BindConfiguration("Inspection:ClamAv")
+        .Validate(options => !string.IsNullOrWhiteSpace(options.Host) && options.Port is > 0 and <= 65535
+            && options.MaxInputBytes > 0, "Configure the ClamAV address and input limit.")
+        .ValidateOnStart();
+    builder.Services.AddSingleton<IPdfInspector, QpdfInspector>();
+    builder.Services.AddSingleton<IMalwareScanner, ClamAvScanner>();
+}
 builder.Services.AddOptions<UploadOptions>().BindConfiguration("Uploads")
     .Validate(options => options.MaxBytes >= 5, "Uploads:MaxBytes must be at least five bytes.")
     .ValidateOnStart();
