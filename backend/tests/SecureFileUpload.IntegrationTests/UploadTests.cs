@@ -104,7 +104,7 @@ public sealed class UploadTests
         Assert.Equal(original, await File.ReadAllBytesAsync(path));
     }
 
-    private static async Task<HttpResponseMessage> UploadAsync(
+    internal static async Task<HttpResponseMessage> UploadAsync(
         HttpClient client, byte[] bytes, string name, bool extra = false, bool csrf = true)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/uploads");
@@ -126,17 +126,20 @@ public sealed class UploadTests
         return await client.SendAsync(request);
     }
 
-    internal static async Task SignInAsync(HttpClient client, bool admin)
+    internal static Task<string> SignInAsync(HttpClient client, bool admin) => SignInAsync(client,
+        admin ? "admin@example.test" : "user@example.test",
+        admin ? "DemoAdmin!2026" : "DemoUser!2026");
+
+    internal static async Task<string> SignInAsync(HttpClient client, string email, string password)
     {
         using var login = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login");
         login.Headers.Add("X-CSRF-Token", await ReadCsrfAsync(client));
-        login.Content = JsonContent.Create(new
-        {
-            email = admin ? "admin@example.test" : "user@example.test",
-            password = admin ? "DemoAdmin!2026" : "DemoUser!2026",
-        });
+        login.Content = JsonContent.Create(new { email, password });
         using var response = await client.SendAsync(login);
         response.EnsureSuccessStatusCode();
+        return response.Headers.GetValues("Set-Cookie")
+            .Single(value => value.StartsWith("__Host-SecureFileUpload.Session=", StringComparison.Ordinal))
+            .Split(';', 2)[0];
     }
 
     private static async Task<string> ReadCsrfAsync(HttpClient client) =>

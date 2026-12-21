@@ -1,43 +1,54 @@
-import { useEffect, useState } from 'react'
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { sendWithCsrf } from './api'
+import { uploadsQueryKey, useUploadUpdates } from './useUploadUpdates'
+
+type UploadStatus = 'Pending' | 'Inspecting' | 'Approved' | 'Rejected' | 'InspectionFailed'
 
 type Upload = {
   id: string
   ownerId: string
   name: string
-  status: string
+  status: UploadStatus
+  canDownload: boolean
+}
+
+const statusLabels: Record<UploadStatus, string> = {
+  Pending: 'Pending',
+  Inspecting: 'Inspecting',
+  Approved: 'Approved',
+  Rejected: 'Rejected',
+  InspectionFailed: 'Inspection failed',
 }
 
 export function Uploads({ admin }: { admin: boolean }) {
-  const [uploads, setUploads] = useState<Upload[] | null>(null)
-  const [listError, setListError] = useState(false)
-  const [revision, setRevision] = useState(0)
+  const [queryClient] = useState(() => new QueryClient())
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <UploadWorkspace admin={admin} />
+    </QueryClientProvider>
+  )
+}
+
+function UploadWorkspace({ admin }: { admin: boolean }) {
+  const queryClient = useQueryClient()
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const [uploadError, setUploadError] = useState('')
+  const query = useQuery({
+    queryKey: uploadsQueryKey,
+    queryFn: async ({ signal }): Promise<Upload[]> => {
+      const response = await fetch('/api/uploads', { signal })
+      if (!response.ok) throw new Error('Unable to load uploads.')
+      return response.json()
+    },
+    retry: false,
+  })
+  const uploads = query.isError ? undefined : query.data
 
-  function refresh() {
-    setListError(false)
-    setRevision((previous) => previous + 1)
-  }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load() {
-      try {
-        const response = await fetch('/api/uploads', { signal: controller.signal })
-        if (!response.ok) throw new Error()
-        const records: Upload[] = await response.json()
-        if (!controller.signal.aborted) setUploads(records)
-      } catch {
-        if (!controller.signal.aborted) setListError(true)
-      }
-    }
-
-    void load()
-    return () => controller.abort()
-  }, [revision])
+  useUploadUpdates()
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -52,7 +63,7 @@ export function Uploads({ admin }: { admin: boolean }) {
       if (response.ok) {
         form.reset()
         setMessage('PDF accepted for inspection.')
-        refresh()
+        void queryClient.invalidateQueries({ queryKey: uploadsQueryKey })
       } else if (response.status === 400 || response.status === 413) {
         const problem: { title?: string } = await response.json()
         setUploadError(problem.title ?? 'The PDF could not be accepted.')
@@ -80,13 +91,13 @@ export function Uploads({ admin }: { admin: boolean }) {
       </section>
       <section className="panel" aria-labelledby="uploads-heading">
         <h2 id="uploads-heading">{admin ? 'All uploads' : 'Your uploads'}</h2>
-        {listError && (
+        {query.isError && (
           <>
             <p role="alert">Unable to load uploads.</p>
-            <button type="button" onClick={refresh}>Retry</button>
+            <button type="button" onClick={() => void query.refetch()}>Retry</button>
           </>
         )}
-        {!uploads && !listError && <p role="status">Loading uploads…</p>}
+        {query.isPending && <p role="status">Loading uploads…</p>}
         {uploads?.length === 0 && <p>No uploads yet.</p>}
         {uploads && uploads.length > 0 && (
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Upload records">
@@ -96,14 +107,20 @@ export function Uploads({ admin }: { admin: boolean }) {
                   <th scope="col">File</th>
                   <th scope="col">Status</th>
                   {admin && <th scope="col">Owner ID</th>}
+                  <th scope="col">Original</th>
                 </tr>
               </thead>
               <tbody>
                 {uploads.map((record) => (
                   <tr key={record.id}>
                     <td>{record.name}</td>
-                    <td>{record.status}</td>
+                    <td>{statusLabels[record.status]}</td>
                     {admin && <td>{record.ownerId}</td>}
+                    <td>
+                      {record.canDownload && (
+                        <a href={`/api/uploads/${record.id}/download`} aria-label={`Download ${record.name}`}>Download</a>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

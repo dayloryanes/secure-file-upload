@@ -4,7 +4,7 @@ SecureFileUpload is a proof of concept for accepting uploads, inspecting them in
 
 ## Current status
 
-The ASP.NET Core API and React app support signing in, restoring the session on a page refresh, and signing out. ASP.NET Core Identity stores the accounts in SQLite. The API migrates the database at startup and uses HTTPS-only, HttpOnly session cookies and CSRF tokens for sign-in and sign-out.
+The ASP.NET Core API and React app support demo sign-in, PDF upload and inspection, live status updates, and owner-only downloads of approved originals. ASP.NET Core Identity stores the accounts in SQLite. The API migrates the database at startup and uses HTTPS-only, HttpOnly session cookies and CSRF tokens for sign-in and sign-out.
 
 ## Prerequisites
 
@@ -52,7 +52,7 @@ Use these known demo credentials on a local instance only. The default database 
 
 Sign in and choose a PDF in the upload form. The API accepts one file per request and checks the .pdf extension and PDF header before storing it. The default file limit is 25 MiB. Set the API environment variable `Uploads__MaxBytes` to a byte count to change it.
 
-The original bytes are stored in the private `quarantine` subdirectory of the storage root using generated names. Each accepted upload has a pending record in SQLite. The User can view their own uploads, and the Admin can view all records. Downloads become available in the release slice.
+The original bytes are stored in the private `quarantine` subdirectory of the storage root using generated names. Each accepted upload has a pending record in SQLite. The User can view their own uploads, and the Admin can view all records.
 
 Run a single application instance for each storage root. At startup the API removes incomplete staging files and private files without a corresponding database record.
 
@@ -62,7 +62,7 @@ The API processes one upload at a time. SQLite records pending work, attempts, a
 
 Enable inspection to run both required providers. With inspection disabled, uploads stay pending. A policy rejection is recorded before the worker deletes the quarantined file. If cleanup is interrupted, the next worker run retries it. Operational failures keep the bytes private and end in Inspection Failed when all three attempts are exhausted.
 
-`Inspection__PollInterval`, `Inspection__RetryDelay`, and `Inspection__AttemptTimeout` configure worker timing with .NET time spans such as `00:00:02`. Downloads are still pending the release slice.
+`Inspection__PollInterval`, `Inspection__RetryDelay`, and `Inspection__AttemptTimeout` configure worker timing with .NET time spans such as `00:00:02`.
 
 ## PDF policy and providers
 
@@ -82,6 +82,12 @@ $env:Inspection__ClamAv__Port = '3310'
 The ClamAV adapter streams at most 32 MiB per upload by default. To change that ceiling, align `Inspection__ClamAv__MaxInputBytes` with the daemon's `StreamMaxLength` and `MaxFileSize`. The application bounds provider execution with the attempt timeout and caps qpdf output. The worker uses separate `IPdfInspector` and `IMalwareScanner` registrations so either provider can be replaced independently.
 
 The provider suite runs the real qpdf fixture checks when `SFU_TEST_QPDF` points to its executable. Set `SFU_TEST_CLAMAV_HOST` and optionally `SFU_TEST_CLAMAV_PORT` to run the benign PDF check against a live daemon. Where the host supports the official [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/), set `SFU_TEST_EICAR_PATH` to also verify a real malware test verdict.
+
+## Live status and downloads
+
+The upload list distinguishes Pending, Inspecting, Approved, Rejected, and Inspection failed. SignalR notifies the owner and Admin viewers of changes. TanStack Query reloads the REST list after notifications and reconnects, and a page refresh reads the current SQLite state.
+
+An approved row offers an original PDF download to its owner. The API checks the owner and approved status on every download and serves the preserved bytes as an attachment. Admins can inspect all status records and can download their own approved files.
 
 ## Verify
 
@@ -109,9 +115,3 @@ backend/
 frontend/
   src/
 ```
-
-## Planned architecture
-
-SQLite tracks pending uploads and private local storage holds the original bytes. A background worker processes pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
-
-Inspection providers will be replaceable independently. The proof of concept will use one self-hosted provider per inspection role. The full demo will run with Docker Compose, with a separate Windows development path for running the API and frontend directly.

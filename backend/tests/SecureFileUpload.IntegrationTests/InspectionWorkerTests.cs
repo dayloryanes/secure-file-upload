@@ -49,7 +49,7 @@ public sealed class InspectionWorkerTests
         Assert.Equal(1, pdf.Calls);
         Assert.Equal(1, malware.Calls);
         Assert.True(File.Exists(OriginalPath(data, id)));
-        Assert.Equal(HttpStatusCode.NotFound, (await restartedClient.GetAsync($"/api/uploads/{id}/download")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await restartedClient.GetAsync($"/api/uploads/{id}/download")).StatusCode);
     }
 
     [Fact]
