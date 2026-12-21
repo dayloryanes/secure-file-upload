@@ -48,6 +48,14 @@ Open the HTTPS URL printed by Vite, typically `https://localhost:5173`. Vite pro
 
 Use these known demo credentials on a local instance only. The default database is `.local/secure-file-upload.db` at the repository root. Set `Storage__Root` to an absolute path to use a separate data directory. Turning seeding off leaves any existing accounts in that database.
 
+## Upload and quarantine
+
+Sign in and choose a PDF in the upload form. The API accepts one file per request and checks the .pdf extension and PDF header before storing it. The default file limit is 25 MiB. Set the API environment variable `Uploads__MaxBytes` to a byte count to change it.
+
+The original bytes are stored in the private `quarantine` subdirectory of the storage root using generated names. Each accepted upload has a pending record in SQLite. The User can view their own uploads, and the Admin can view all records. Downloads become available in a later slice, after inspection is implemented.
+
+Run a single application instance for each storage root. At startup the API removes incomplete staging files and private files without a corresponding database record.
+
 ## Verify
 
 From the repository root:
@@ -77,6 +85,6 @@ frontend/
 
 ## Planned architecture
 
-SQLite will track upload status and pending scan work, and private local storage will hold the original bytes. A background worker will process pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
+SQLite tracks pending uploads and private local storage holds the original bytes. A background worker will process pending uploads independently of the browser. SignalR will notify the React frontend when an authorized upload's status changes.
 
 Inspection providers will be replaceable independently. The proof of concept will use one self-hosted provider per inspection role. Provider choices and setup will be documented here once confirmed. The full demo will run with Docker Compose, with a separate Windows development path for running the API and frontend directly.

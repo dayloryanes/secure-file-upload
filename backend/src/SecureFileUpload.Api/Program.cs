@@ -3,20 +3,22 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SecureFileUpload.Api.Authentication;
 using SecureFileUpload.Api.Data;
+using SecureFileUpload.Api.Uploads;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 
+builder.Services.AddSingleton<AppStorage>();
+builder.Services.AddOptions<UploadOptions>().BindConfiguration("Uploads")
+    .Validate(options => options.MaxBytes >= 5, "Uploads:MaxBytes must be at least five bytes.")
+    .ValidateOnStart();
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
 {
-    var configuration = services.GetRequiredService<IConfiguration>();
-    var environment = services.GetRequiredService<IHostEnvironment>();
-    var dataPath = Path.GetFullPath(configuration["Storage:Root"] ?? "../../../.local", environment.ContentRootPath);
-    Directory.CreateDirectory(dataPath);
+    var storage = services.GetRequiredService<AppStorage>();
     var connection = new SqliteConnectionStringBuilder
     {
-        DataSource = Path.Combine(dataPath, "secure-file-upload.db"),
+        DataSource = Path.Combine(storage.Root, "secure-file-upload.db"),
     };
     options.UseSqlite(connection.ToString());
 });
@@ -53,9 +55,15 @@ builder.Services.AddAntiforgery(options =>
 
 var app = builder.Build();
 
+var storage = app.Services.GetRequiredService<AppStorage>();
+storage.Acquire();
+
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    var recordedIds = await db.Uploads.Select(record => record.Id).ToListAsync();
+    storage.Reconcile(recordedIds.ToHashSet());
     if (app.Configuration.GetValue<bool>("DemoAccounts:Enabled"))
     {
         await DemoAccounts.SeedAsync(scope.ServiceProvider);
@@ -72,6 +80,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapSessionEndpoints();
+app.MapUploadEndpoints();
 app.Run();
 
 public partial class Program;

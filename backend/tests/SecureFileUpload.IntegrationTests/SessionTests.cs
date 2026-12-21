@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Configuration;
 
 namespace SecureFileUpload.IntegrationTests;
 
@@ -17,7 +14,7 @@ public sealed class SessionTests
     {
         using var data = new TestData();
         await using var app = new TestApp(data.Path, seed: true);
-        using var client = CreateClient(app);
+        using var client = app.CreateHttpsClient();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/session")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/admin")).StatusCode);
@@ -49,7 +46,7 @@ public sealed class SessionTests
     {
         using var data = new TestData();
         await using var app = new TestApp(data.Path, seed: true);
-        using var client = CreateClient(app);
+        using var client = app.CreateHttpsClient();
 
         using var unprotected = await client.PostAsJsonAsync(
             "/api/auth/login", new { email = "user@example.test", password = "DemoUser!2026" });
@@ -63,7 +60,7 @@ public sealed class SessionTests
     {
         using var data = new TestData();
         await using (var app = new TestApp(data.Path, seed: false))
-        using (var client = CreateClient(app))
+        using (var client = app.CreateHttpsClient())
         {
             using var response = await SignInAsync(client, "user@example.test", "DemoUser!2026");
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -72,7 +69,7 @@ public sealed class SessionTests
         for (var startup = 0; startup < 2; startup++)
         {
             await using var app = new TestApp(data.Path, seed: true);
-            using var client = CreateClient(app);
+            using var client = app.CreateHttpsClient();
             using var response = await SignInAsync(client, "user@example.test", "DemoUser!2026");
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         }
@@ -90,12 +87,6 @@ public sealed class SessionTests
         Assert.Equal(2L, await command.ExecuteScalarAsync());
     }
 
-    private static HttpClient CreateClient(TestApp app) => app.CreateClient(new()
-    {
-        BaseAddress = new Uri("https://localhost"),
-        AllowAutoRedirect = false,
-    });
-
     private static async Task<HttpResponseMessage> SignInAsync(HttpClient client, string email, string password)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login");
@@ -109,26 +100,4 @@ public sealed class SessionTests
 
     private sealed record Account(string Email, string Role);
     private sealed record CsrfResponse(string Token);
-
-    private sealed class TestApp(string dataPath, bool seed) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["Storage:Root"] = dataPath,
-                    ["DemoAccounts:Enabled"] = seed.ToString(),
-                }));
-    }
-
-    private sealed class TestData : IDisposable
-    {
-        public string Path { get; } = Directory.CreateTempSubdirectory("sfu-session-").FullName;
-
-        public void Dispose()
-        {
-            SqliteConnection.ClearAllPools();
-            Directory.Delete(Path, recursive: true);
-        }
-    }
 }

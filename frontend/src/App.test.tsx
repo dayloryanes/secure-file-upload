@@ -20,6 +20,8 @@ test('signs in through the form, restores the account after refresh, and signs o
         : new Response(null, { status: 401 })
     }
 
+    if (path === '/api/uploads') return Response.json([])
+
     if (path === '/api/auth/csrf') return Response.json({ token: signedIn ? 'in' : 'out' })
 
     if (path === '/api/auth/login') {
