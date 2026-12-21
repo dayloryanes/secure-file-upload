@@ -13,13 +13,22 @@ test('keeps upload rows on one line in the dark desktop and mobile layouts', asy
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { email: 'admin@example.test', role: 'Admin' } }))
   await page.route('**/api/uploads', (route) => route.fulfill({
-    json: statuses.map(([status], index) => ({
-      id: String(index),
-      ownerId: 'd6f4a715-0715-4ff9-aa40-2de38d6d7f76',
-      name: index === 0 ? filename : `fixture-${index}.pdf`,
-      status,
-      canDownload: status === 'Approved',
-    })),
+    json: [
+      ...statuses.map(([status], index) => ({
+        id: String(index),
+        ownerId: 'd6f4a715-0715-4ff9-aa40-2de38d6d7f76',
+        name: index === 0 ? filename : `fixture-${index}.pdf`,
+        status,
+        canDownload: status === 'Approved',
+      })),
+      {
+        id: 'other',
+        ownerId: '8ff0170b-79f5-4f07-ac82-1e7bac9e34b0',
+        name: 'another-account.pdf',
+        status: 'Approved',
+        canDownload: false,
+      },
+    ],
   }))
 
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -30,6 +39,13 @@ test('keeps upload rows on one line in the dark desktop and mobile layouts', asy
   const list = page.getByRole('region', { name: 'All uploads' })
   await expect(list.getByText(filename)).toBeVisible()
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  for (const panel of [account, form, list]) {
+    await expect(panel.getByRole('heading')).toHaveCSS('font-size', '24px')
+  }
+  await expect(list.getByRole('link', { name: 'Download fixture-2.pdf' })).toBeVisible()
+  const restricted = list.getByRole('row').filter({ hasText: 'another-account.pdf' })
+  await expect(restricted.getByText('Owner only')).toBeVisible()
+  await expect(restricted.getByRole('link')).toHaveCount(0)
 
   const accountBox = (await account.boundingBox())!
   const formBox = (await form.boundingBox())!
@@ -39,7 +55,7 @@ test('keeps upload rows on one line in the dark desktop and mobile layouts', asy
   expect(listBox.y).toBeGreaterThan(formBox.y + formBox.height)
 
   const colors = await Promise.all(statuses.map(([, label]) =>
-    list.getByText(label, { exact: true }).evaluate((badge) => getComputedStyle(badge).backgroundColor)))
+    list.getByText(label, { exact: true }).first().evaluate((badge) => getComputedStyle(badge).backgroundColor)))
   expect(new Set(colors).size).toBe(statuses.length)
 
   await page.setViewportSize({ width: 390, height: 844 })

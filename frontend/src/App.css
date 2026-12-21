@@ -18,11 +18,11 @@
   border-radius: 1rem;
 }
 
-.panel h1 {
-  margin: 0 0 1.5rem;
-  font-size: 2rem;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+.panel h1, .panel h2 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 .panel form {
@@ -42,7 +42,7 @@
   margin-bottom: 0.5rem;
   color: var(--text);
   background: var(--input);
-  border: 1px solid #627881;
+  border: 1px solid #5a6b73;
   border-radius: 0.5rem;
 }
 
@@ -86,10 +86,6 @@
   padding: 1.5rem;
 }
 
-.upload-area h2 {
-  margin: 0 0 1rem;
-}
-
 .uploads-list {
   grid-column: 1 / -1;
 }
@@ -110,7 +106,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.uploads-list th {
+.uploads-list th, .download-note {
   color: var(--muted);
 }
 
@@ -118,33 +114,32 @@
   display: inline-block;
   padding: 0.2rem 0.6rem;
   border-radius: 1rem;
-  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .upload-status[data-status="Pending"] {
-  color: #fbd38d;
-  background: #4a310f;
+  color: #dbc39c;
+  background: #40372b;
 }
 
 .upload-status[data-status="Inspecting"] {
-  color: #a7d4ff;
-  background: #193652;
+  color: #b5cde0;
+  background: #293a49;
 }
 
 .upload-status[data-status="Approved"] {
-  color: #9ce5bd;
-  background: #15382b;
+  color: #afd3bc;
+  background: #2b3b34;
 }
 
 .upload-status[data-status="Rejected"] {
-  color: #ffb4bd;
-  background: #4a242a;
+  color: #e8b3ba;
+  background: #453237;
 }
 
 .upload-status[data-status="InspectionFailed"] {
-  color: #e5c7ff;
-  background: #3d2b52;
+  color: #d6c2e3;
+  background: #392e43;
 }
 
 @media (max-width: 45rem) {
